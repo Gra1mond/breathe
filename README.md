@@ -39,7 +39,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/integration/run.gd
 
 Интеграционная проверка использует тестовую цену перехода, чтобы пройти весь путь за одну продажу. Для приёмки с реальной ценой $100 замените путь на `res://tests/acceptance/run.gd`. В ней ускорены только промежуточные продажи. Проверку панорамы запускайте с окном: `godot --path . --fixed-fps 60 --script res://tests/world/run.gd`.
 
-Продавцы и вентиляция созданы в Baku 0.7.5. Исходник — `tools/baku/rooftop.js`, готовые модели — `game/models/`. Для запуска игры Baku не нужен.
+Персонажи, дом, киоск, мост, вентиляция и отдельный пакет сделаны в Baku 0.7.5. Из `tools/baku/` модели можно пересобрать в новой сессии командой `ba --session breathe-export script art_pass.js --root . --params '{"out":"/absolute/export-directory"}'`. На Windows укажите абсолютный путь с прямыми косыми чертами, например `C:/exports/breathe`. Для листов с ракурсами добавьте `"preview":true` в параметры. Готовые GLB лежат в `game/models/`; для игры Baku не нужен.
 
 ## Сборка
 

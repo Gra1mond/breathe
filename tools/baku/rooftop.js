@@ -1,6 +1,11 @@
-// Baku 0.7.5 Psychoscript. Run in an empty session: ba script rooftop.js --root OUT
+// Baku 0.7.5 Psychoscript. Shared mesh tools, vendor variants and ventilation.
 // Original meshes authored for breathe from docs/references/vendors.png and world.gd.
 // Metres, Blender Z up / -Y front. ba.export.glb converts these to Y up / +Z front.
+import bpy from 'bpy';
+import { Vector } from 'mathutils';
+
+const D = bpy.data;
+const C = bpy.context;
 const PI = Math.PI;
 const M = {};
 function material(key, name, hex, roughness, metallic = 0) {
@@ -79,15 +84,16 @@ function bevel(ob, width, segments = 3) {
   const mod = ob.modifiers.new('Soft tooling', 'BEVEL');
   mod.width = width;
   mod.segments = segments;
+  mod.harden_normals = true;
   bpy.ops.object.modifier_apply({modifier:mod.name});
 }
-function block(name, at, size, key, round, rx = 0, ry = 0) {
+function block(name, at, size, key, round, rx = 0, ry = 0, segments = 2) {
   bpy.ops.mesh.primitive_cube_add({size:1, location:at});
   const ob = active(name);
   ob.scale = size;
   bpy.ops.object.transform_apply({location:false, rotation:false, scale:true});
   ob.rotation_euler = [rx, ry, 0];
-  bevel(ob, round);
+  bevel(ob, round, segments);
   return seal(ob, key);
 }
 function plate(name, outline, thickness, key, round = .009) {
@@ -205,12 +211,12 @@ function face(x, h, tall, skin, blush, lip, hair) {
     );
   }
   const end=rows.length-1;
-  const rings = Array.from({length:49},(_,i)=>{
-    const z=mix(rows[0][0], rows[end][0], i/48);
+  const rings = Array.from({length:37},(_,i)=>{
+    const z=mix(rows[0][0], rows[end][0], i/36);
     const [w,d,back]=sample(rows,z);
     return [h+z,x,y+back,w,d];
   });
-  loft('Sculpted jowls and brow',rings,64,skin,exponent,(u,d,z)=>relief(u,d,z-h));
+  loft('Sculpted jowls and brow',rings,48,skin,exponent,(u,d,z)=>relief(u,d,z-h));
   const surface = (u,z,offset=0) => {
     const [w,d,back]=sample(rows,z);
     const depth=-d * Math.max(0,1-Math.min(1,Math.abs(u/w))**(2/exponent))**(exponent/2);
@@ -218,21 +224,21 @@ function face(x, h, tall, skin, blush, lip, hair) {
   };
   const stroke = (name, controls, radii, mat, out=.003) => tube(name,controls.map(([u,z])=>surface(u,z,out)),radii,mat);
   for (const s of [-1,1]) {
-    const ear=tall?.207:.235;
-    ball('Ear', [x+s*ear,y+.014,h-.01],[.061,.042,.080],skin,s*.27);
-    ball('Concha',[x+s*(ear+.025),y-.022,h-.01],[.028,.012,.045],blush,s*.31);
-    ball('Tragus',[x+s*(ear+.004),y-.032,h-.019],[.019,.012,.029],skin,s*.22,16);
-    ball('Stubble at temple',[x+s*(ear-.012),y+.056,h+.078],[.034,.047,tall?.051:.067],hair,s*.27);
+    const ear=tall?.196:.221;
+    ball('Ear', [x+s*ear,y+.014,h-.01],[.051,.040,.069],skin,s*.27,20);
+    ball('Concha',[x+s*(ear+.020),y-.020,h-.01],[.023,.009,.036],blush,s*.31,16);
+    ball('Tragus',[x+s*(ear+.002),y-.024,h-.019],[.017,.010,.024],skin,s*.22,16);
+    ball('Stubble at temple',[x+s*(ear-.016),y+.056,h+.069],[.022,.035,.044],hair,s*.27,16);
     const lensX=s*(tall?.077:.088), tz=tall?.060:.052;
-    const anchor = surface(lensX,tz,.019);
+    const anchor = surface(lensX,tz,.013);
     const lensW=tall?.054:.061;
     ball('Black spectacle rim',anchor,[lensW,.015,.035],'frame',s*-.22,28);
     ball('Smoked lens',[anchor[0],anchor[1]-.010,anchor[2]],[lensW*.86,.010,.027],'glass',s*-.22,24);
     const g=s*.012;
     tube('Lens edge glint',[[anchor[0]+g-.014,anchor[1]-.018,anchor[2]+.013],
       [anchor[0]+g,anchor[1]-.020,anchor[2]+.017],[anchor[0]+g+.010,anchor[1]-.018,anchor[2]+.016]], [.001,.0025,.001],'gleam',8);
-    tube('Spectacle temple',[surface(s*.132,tz,.015),surface(s*.172,tz+.012,.014),
-      [x+s*(ear-.008),y-.082,h+.050],[x+s*(ear+.009),y-.017,h+.041]],.008,'frame',8);
+    tube('Spectacle temple',[surface(s*.126,tz,.014),surface(s*.160,tz+.006,.010),
+      surface(s*(ear-.008),tz+.003,.009),[x+s*(ear+.014),y-.014,h+.035]],.006,'frame',8);
     stroke('Heavy scowling eyebrow',[[s*.033,tz+.038],[s*.061,tz+.058],
       [s*.095,tz+.075],[s*.124,tz+.079],[s*.151,tz+.073]], [.005,.013,.015,.010,.002],hair,.008);
     stroke('Nostril',[[nose+s*.020,-.048],[nose+s*.035,-.053],[nose+s*.048,-.047]], [.003,.009,.002],'crease',.002);
@@ -261,8 +267,8 @@ function vendor(x,h,tall) {
     for(let i=0;i<p.length;i++) {const q=p[(i+1)%p.length];area+=p[i][0]*q[2]-q[0]*p[i][2];}
     return plate(label,area<0?p.reverse():p,th,m,r);
   };
-  const rows=[[.493,.526,.282,.138],[.512,.526,.302,.15],[.645,.520,.319,.159],
-    [.86,.503,.334,.150],[1.05,.493,.356,.141],[1.18,.478,.382,.127],
+  const rows=[[.493,.455,.272,.137],[.512,.456,.292,.148],[.645,.454,.317,.156],
+    [.86,.444,.337,.155],[1.05,.433,.357,.154],[1.18,.420,.382,.154],
     [1.26,.366,.422,.218],[1.42,.252,.478,.237],[1.57,.248,.489,.215],
     [1.66,.251,.455,.194],[1.72,.252,.328,.162],[1.762,.229,.148,.130],
     [1.778,.228,.078,.095]];
@@ -271,7 +277,7 @@ function vendor(x,h,tall) {
     const [y,w,d]=sample(rows,z);
     return [z+lift,x,y,w*(tall?.99:1.055),d];
   }),48,coat,.70);
-  ball('Neck', [x,.206,h-.257],[.163,.147,.175],skin);
+  ball('Neck', [x,.223,h-.254],[.124,.124,.145],skin);
   P('Shirt front',[[-.20,.002,1.685],[.19,.003,1.685],[.109,-.001,1.422],
     [-.006,-.019,1.34],[-.10,-.006,1.46]],'shirt',.043);
   const d=tall?.025:-.020;
@@ -295,9 +301,9 @@ function vendor(x,h,tall) {
       [6,Math.abs(hand[0])+.026,-.084,hand[2]-.008,.077]];
     const section = Array.from({length:25},(_,i)=>sample(sleeve,i/4));
     tube('Draped overcoat sleeve',section.map(([u,y,z])=>A(s*u,y,z)),section.map(r=>r[3]),coat,20,.91);
-    ball('Wool cuff',A(hand[0]+s*.025,-.083,hand[2]-.004),[.090,.056,.078],lap,s*.19);
-    ball('Shirt cuff',A(hand[0]+s*.013,-.113,hand[2]),[.073,.033,.059],'ivory',s*.13);
-    ball('Palm',A(...hand),[.083,.061,bend?.069:.056],skin,s*.25);
+    ball('Wool cuff',A(hand[0]+s*.025,-.086,hand[2]-.004),[.078,.044,.071],lap,s*.19,20);
+    ball('Shirt cuff',A(hand[0]+s*.017,-.112,hand[2]),[.065,.028,.055],'ivory',s*.13,20);
+    ball('Palm',A(...hand),[.077,.059,bend?.069:.056],skin,s*.25,20);
     if (bend) {
       const can=A(hand[0]-s*.053,hand[1]-.056,hand[2]-.025);
       const tilt=-.40;
@@ -308,19 +314,19 @@ function vendor(x,h,tall) {
       band('Crimped cap',.063,.049,.019,'ivory');
       band('Cap seal',.051,.050,.010,'tieA');
     }
-    ball('Folded thumb',A(hand[0]-s*.056,hand[1]-.033,hand[2]+.027),[.041,.039,.032],skin,-s*.47,16);
+    ball('Folded thumb',A(hand[0]-s*.044,hand[1]-.028,hand[2]+.024),[.032,.030,.025],skin,-s*.47,16);
     for(let j=0;j<4;j++) {
-      const dx=(j-1.5)*.032;
-      ball('Curled knuckle',A(hand[0]+dx-(bend?s*.035:0),hand[1]-.053-(bend?.030:0),
-        hand[2]+(bend?.010:0)-.011*Math.abs(j-1.3)),[.023,.040,bend?.036:.027],skin,s*.12,16);
+      const dx=(j-1.5)*.026;
+      ball('Curled knuckle',A(hand[0]+dx-(bend?s*.018:0),hand[1]-.042-(bend?.015:0),
+        hand[2]+(bend?.010:0)-.010*Math.abs(j-1.3)),[.019,.029,bend?.028:.022],skin,s*.12,16);
     }
     const foot = s*(s===1 && tall ? .188 : .159);
-    loft('Trouser leg',[[.083,x+foot,.551,.093,.089],[.108,x+foot,.552,.109,.104],
-      [.271,x+foot*.94,.556,.114,.116],[.448,x+foot*.93,.534,.128,.131],
-      [.650,x+foot*.90,.525,.133,.134]],24,'trousers',.73);
-    block('Leather sole',[x+foot,.503,.024],[.236,.313,.048],'welt',.019);
-    ball('Rounded boot',[x+foot,.494,.069],[.113,.151,.050],'boots',s*.02);
-    ball('Boot instep',[x+foot,.555,.104],[.101,.090,.073],'boots');
+    loft('Trouser leg',[[.083,x+foot,.480,.093,.089],[.108,x+foot,.482,.109,.104],
+      [.271,x+foot*.94,.486,.114,.116],[.448,x+foot*.93,.464,.128,.131],
+      [.650,x+foot*.90,.455,.133,.134]],24,'trousers',.73);
+    block('Leather sole',[x+foot,.433,.024],[.236,.313,.048],'welt',.019);
+    ball('Rounded boot',[x+foot,.424,.069],[.113,.151,.050],'boots',s*.02);
+    ball('Boot instep',[x+foot,.485,.104],[.101,.090,.073],'boots');
   }
   if (!tall) {
     P('Chest welt',[[.26,.013,1.411],[.42,.053,1.439],[.42,.047,1.414],[.26,.009,1.387]],'welt',.019,.004);
@@ -378,14 +384,4 @@ function vent() {
   }
 }
 
-const vendors = [batch('Vendors | Bronze',()=>vendor(-.69,1.92,false)),
-                batch('Vendors | Peach',()=>vendor(.69,2.00,true))];
-const ventilation = batch('Twin-stack roof ventilation',vent);
-C.scene.display.shading.color_type = 'MATERIAL';
-C.scene.display.shading.show_cavity = true;
-C.scene.display.shading.cavity_type = 'BOTH';
-C.view_layer.update();
-return {
-  vendors: await ba.export.glb({path:'vendors.glb',objects:vendors}),
-  vent: await ba.export.glb({path:'vent.glb',objects:[ventilation]}),
-};
+export { batch, ball, block, cylinder, loft, material, mesh, plate, tube, vendor, vent };
