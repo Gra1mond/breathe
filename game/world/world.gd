@@ -1,5 +1,8 @@
 extends Node3D
 
+const VENDORS := preload("res://game/models/vendors.glb")
+const VENT := preload("res://game/models/vent.glb")
+
 const ROOF_EDGE := -4.8
 const BRIDGE_X := 4.2
 const BRIDGE_WIDTH := 1.8
@@ -139,8 +142,9 @@ func _build_shop() -> void:
 	_box(counter, Vector3(0, 0.62, 0.421), Vector3(2.49, 0.36, 0.08), INK)
 	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.466), 64, 0.0035, CREAM)
 	_solid(shop, "KioskBack", Vector3(0, 0.47, -0.91), Vector3(3.15, 0.94, 0.14), DARK_TEAL)
-	_vendor(shop, -0.69, 0.0, Color("cb885f"), Color("233348"), Color("5f473f"))
-	_vendor(shop, 0.69, 0.08, Color("ebae82"), Color("354359"), Color("826052"))
+	shop.add_child(VENDORS.instantiate())
+	_vendor_collider(shop, -0.69, 0.0)
+	_vendor_collider(shop, 0.69, 0.08)
 	_build_awning(shop)
 
 
@@ -165,28 +169,10 @@ func _build_awning(shop: Node3D) -> void:
 		_box(_awning_hem, Vector3(x, -0.089, 0.018), Vector3(STRIPE, 0.014, 0.008), color.darkened(0.13))
 
 
-func _vendor(shop: Node3D, x: float, lift: float, skin: Color, coat: Color, hair: Color) -> void:
+func _vendor_collider(shop: Node3D, x: float, lift: float) -> void:
 	var body := _body(shop, "Vendor", Vector3(x, 0, -0.3), "sell")
 	_shape(body, Vector3(0, 1.43 + lift, 0), Vector3(1.19, 0.7, 0.54))
 	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.52, 0.56, 0.48))
-	_mesh(body, _oval, Vector3(0, 1.26 + lift, -0.02), Vector3(1.19, 0.97, 0.61), coat)
-	_mesh(body, _oval, Vector3(0, 1.68 + lift, 0.07), Vector3(0.36, 0.28, 0.32), skin.darkened(0.14))
-	_mesh(body, _oval, Vector3(0, 1.92 + lift, 0.118), Vector3(0.54, 0.57, 0.5), skin)
-	_mesh(body, _oval, Vector3(0, 1.82 + lift, 0.246), Vector3(0.47, 0.28, 0.31), skin)
-	_mesh(body, _oval, Vector3(0, 1.969 + lift, 0.358), Vector3(0.14, 0.12, 0.14), skin.lightened(0.09))
-	_box(body, Vector3(0, 1.828 + lift, 0.4), Vector3(0.15, 0.013, 0.013), skin.darkened(0.45))
-	_box(body, Vector3(0, 2.007 + lift, 0.369), Vector3(0.31, 0.02, 0.032), INK.darkened(0.4))
-	for side in [-1.0, 1.0]:
-		_mesh(body, _oval, Vector3(side * 0.261, 1.93 + lift, 0.135), Vector3(0.105, 0.15, 0.14), skin)
-		_mesh(body, _oval, Vector3(side * 0.137, 2.004 + lift, 0.346), Vector3(0.194, 0.109, 0.078), INK.darkened(0.55))
-		_box(body, Vector3(side * 0.153, 2.026 + lift, 0.384), Vector3(0.073, 0.013, 0.008), Color("5c7784"))
-		_mesh(body, _oval, Vector3(side * 0.205, 2.048 + lift, 0.045), Vector3(0.142, 0.24, 0.26), hair)
-		var collar := _box(body, Vector3(side * 0.084, 1.627 + lift, 0.265), Vector3(0.14, 0.19, 0.04), CREAM)
-		collar.rotation.z = side * 0.52
-		var lapel := _box(body, Vector3(side * 0.205, 1.484 + lift, 0.267), Vector3(0.16, 0.33, 0.055), coat.lightened(0.15))
-		lapel.rotation.z = side * -0.69
-	var tie := _box(body, Vector3(0, 1.494 + lift, 0.316), Vector3(0.083, 0.22, 0.032), DARK_TEAL)
-	tie.rotation.z = 0.08 if lift > 0 else -0.06
 
 
 func _build_air_board() -> void:
@@ -290,16 +276,7 @@ func _build_vents() -> void:
 	for at in [Vector3(-5.6, 0, 0.15), Vector3(6.6, 0, 1.7)]:
 		var vent := _body(vents, "Vent", at)
 		_shape(vent, Vector3(0, 0.62, 0), Vector3(1.22, 1.24, 0.98))
-		_box(vent, Vector3(0, 0.13, 0), Vector3(1.22, 0.26, 0.98), Color("ae837c"))
-		_box(vent, Vector3(0, 0.44, 0), Vector3(1.06, 0.61, 0.83), Color("758d91"))
-		_box(vent, Vector3(0, 0.43, 0.427), Vector3(0.87, 0.43, 0.035), INK)
-		for j in 5:
-			var slat := _box(vent, Vector3(0, 0.274 + j * 0.078, 0.455), Vector3(0.8, 0.039, 0.039), Color("aabfba"))
-			slat.rotation.x = -0.3
-		for side in [-1.0, 1.0]:
-			var pipe := _mesh(vent, _drum, Vector3(side * 0.24, 0.86, -0.11), Vector3(0.26, 0.48, 0.26), Color("849b9d"))
-			pipe.material_override.metallic = 0.38
-			_mesh(vent, _drum, Vector3(side * 0.24, 1.132, -0.11), Vector3(0.34, 0.068, 0.34), INK)
+		vent.add_child(VENT.instantiate())
 
 
 func _build_city() -> void:
