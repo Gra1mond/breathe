@@ -1,5 +1,5 @@
 // Baku 0.7.5 — run in a fresh session with this directory as script root.
-// params.out is an absolute export directory; params.preview optionally enables turnarounds.
+// params.out is absolute; params.preview adds turnarounds; params.characters adds editable .blend files and skips props.
 import { batch, vendor, vent } from './rooftop.js';
 import { hero } from './hero.js';
 import { bag, bridge, house, kiosk } from './props.js';
@@ -25,7 +25,7 @@ const assets = [
   ['vent',[['Twin-stack roof ventilation',vent]]],
 ];
 const result={};
-for(const [id, parts,target,offset] of assets) {
+for(const [id, parts,target,offset] of (params.characters ? assets.slice(0,3) : assets)) {
   const objects=parts.map(([name,build,at])=>{
     const object=batch(name,build);
     if(at) D.objects.get(object).location=at;
@@ -46,5 +46,11 @@ for(const [id, parts,target,offset] of assets) {
         view('Three-quarter',x,-y,z),view('Side',Math.hypot(x,y),0,z*.25),view('Back',-x,y,z)]});
   }
   for (const name of objects) D.objects.remove(D.objects.get(name),{do_unlink:true});
+  if(params.characters) {
+    parts[0][1]();
+    C.view_layer.update();
+    await ba.session.save({path:`${out}/${id}.blend`,compress:true,copy:true});
+    for(const ob of Array.from(D.objects)) D.objects.remove(ob,{do_unlink:true});
+  }
 }
 return result;

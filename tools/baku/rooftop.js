@@ -207,6 +207,7 @@ function face(x, h, tall, skin, blush, lip, hair) {
       + .040*bump(nose,.031,.034,.080)
       + .026*bump(.099,.084,.068,.033) + .026*bump(-.099,.082,.066,.036)
       - .016*bump(.105,.033,.064,.033) - .016*bump(-.105,.032,.062,.035)
+      - .004*bump(nose-.017,.120,.007,.024) - .003*bump(nose+.022,.118,.007,.025)
       - .022*bump(nose,expression(u),.115,.012)
     );
   }
@@ -250,8 +251,6 @@ function face(x, h, tall, skin, blush, lip, hair) {
   stroke('Downturned mouth',mouth,mouth.map((_,i)=>.003+.006*Math.sin(PI*i/12)),'crease',.004);
   const lower=mouth.slice(2,-2).map(([u,z])=>[u,z-.015]);
   stroke('Lower lip',lower,lower.map((_,i)=>.002+.009*Math.sin(PI*i/8)),lip,.004);
-  stroke('Pinched glabella',[[-.019,.142],[-.011,.119],[-.007,.099]],[.0015,.003,.0015],blush,.001);
-  stroke('Pinched glabella',[[.029,.143],[.023,.117],[.016,.098]],[.0015,.0025,.001],blush,.001);
   if(!tall) stroke('Furrow across the brow',[[-.096,.161],[-.051,.17],[-.014,.164],[.038,.17],[.083,.163]],
     [.001,.0025,.0025,.0025,.001],blush,.001);
 }
@@ -272,11 +271,12 @@ function vendor(x,h,tall) {
     [1.26,.366,.422,.218],[1.42,.252,.478,.237],[1.57,.248,.489,.215],
     [1.66,.251,.455,.194],[1.72,.252,.328,.162],[1.762,.229,.148,.130],
     [1.778,.228,.078,.095]];
+  const widthFactor=tall?.99:1.055, coatShape=.70;
   loft('Heavy overcoat',Array.from({length:41},(_,i)=>{
     const z=mix(rows[0][0],rows[rows.length-1][0],i/40);
     const [y,w,d]=sample(rows,z);
-    return [z+lift,x,y,w*(tall?.99:1.055),d];
-  }),48,coat,.70);
+    return [z+lift,x,y,w*widthFactor,d];
+  }),48,coat,coatShape);
   ball('Neck', [x,.223,h-.254],[.124,.124,.145],skin);
   P('Shirt front',[[-.20,.002,1.685],[.19,.003,1.685],[.109,-.001,1.422],
     [-.006,-.019,1.34],[-.10,-.006,1.46]],'shirt',.043);
@@ -336,9 +336,12 @@ function vendor(x,h,tall) {
     P('Breast pocket welt',[[.25,.011,1.413],[.398,.044,1.438],[.40,.041,1.414],[.25,.012,1.386]],lap,.027,.004);
   }
   for(const s of [-1,1]) for(const z of [1.245,1.365]) {
-    cylinder('Horn button',A(s*.129,z<1.3?.10:.010,z),.030,.019,'welt',true,20);
-    const y=z<1.3?.088:-.002;
-    tube('Button thread',[A(s*.129-.008,y,z+.005),A(s*.129,y-.001,z),A(s*.129+.008,y,z-.005)],.0025,lap,8);
+    // Seat each fastener on the actual coat profile; the upper and lower rows have different depth.
+    const u=s*.129;
+    const [center,w,depth]=sample(rows,z);
+    const y=center-depth*(1-(Math.abs(u)/(w*widthFactor))**(2/coatShape))**(coatShape/2);
+    cylinder('Horn button',A(u,y+.003,z),.023,.025,'welt',true,20);
+    tube('Button thread',[A(u-.007,y-.008,z+.004),A(u,y-.010,z),A(u+.007,y-.008,z-.004)],.0018,lap,8);
   }
   face(x,h,tall,skin,blush,tall?'lipB':'lipA',tall?'hairB':'hair');
 }
