@@ -1,0 +1,108 @@
+extends SceneTree
+
+const Main = preload("res://game/main.tscn")
+var failures := 0
+var main
+
+
+func _initialize() -> void:
+	create_timer(15.0).timeout.connect(func():
+		push_error("Сценарий не завершился")
+		quit(1))
+	_run.call_deferred()
+
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func _key(physical: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = physical
+	event.location = location
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _ticks(count: int) -> void:
+	for i in count:
+		await physics_frame
+
+
+func _approach(action: StringName) -> void:
+	# Подойти к реальной коллизии так, чтобы проверялся игровой луч из камеры.
+	for body: StaticBody3D in main.world.find_children("*", "StaticBody3D", true, false):
+		if StringName(body.get_meta("interaction", "")) != action:
+			continue
+		var colliders := body.find_children("*", "CollisionShape3D", false, false)
+		if colliders.is_empty():
+			continue
+		var target: Vector3 = colliders[0].global_position
+		main.player.global_position = Vector3(target.x, 0.05, target.z + 2.2)
+		main.player.get_node("Camera").look_at(target)
+		await _ticks(4)
+		if main.player.focus == action:
+			return
+	_check(false, "Нет доступной точки взаимодействия: " + action)
+
+
+func _press_e() -> void:
+	_key(KEY_E, true)
+	await _ticks(2)
+	_key(KEY_E, false)
+	await _ticks(2)
+
+
+func _run() -> void:
+	main = Main.instantiate()
+	root.add_child(main)
+	await _ticks(5)
+	if not main.has_node("Player/Camera/Hands") or not main.has_node("Hud"):
+		push_error("Нет вида от первого лица с руками и инвентарём")
+		quit(1)
+		return
+	_key(KEY_E, true)
+	await _ticks(60)
+	_check(is_equal_approx(main.state.slots[0], 0.25), "Секунда сбора с E даёт четверть пакета")
+	_key(KEY_SHIFT, true, KEY_LOCATION_LEFT)
+	await _ticks(15)
+	_check(is_equal_approx(main.state.slots[0], 0.25), "Левый Shift прерывает без потери объёма")
+	_key(KEY_SHIFT, false, KEY_LOCATION_LEFT)
+	_key(KEY_E, false)
+	await _ticks(2)
+	await _approach(&"bridge")
+	var hint: Label = main.hud.get_node("Display/Prompt/Hint/Text")
+	_check("$100" in hint.text and "не хватает" in hint.text, "У панели видны цена и причина отказа")
+	await _press_e()
+	_check(not main.state.bridge_open and main.state.money == 0.0, "Без денег переход закрыт")
+
+	# Только для этого сценария цена перехода равна цене одного пакета.
+	main.state.bridge_price = 0.05
+	await _approach(&"sell")
+	main.player.get_node("Camera").rotation = Vector3(0, PI, 0)
+	await _ticks(3)
+	_key(KEY_E, true)
+	await _ticks(60)
+	_check(is_equal_approx(main.state.slots[0], 0.5), "Отвернувшись от ларька, можно собирать")
+	await _approach(&"sell")
+	_check(main.state.money == 0.0, "Поворот к продавцу при зажатой E не продаёт")
+	await _ticks(180)
+	_key(KEY_E, false)
+	await _ticks(2)
+	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
+	var air_before: float = main.state.air_percent
+	_check(is_equal_approx(air_before, 99.99), "Воздух убывает при сборе")
+	await _press_e()
+	_check(main.state.money == 0.05 and main.state.slots[0] == 0.0, "Продажа по новому нажатию E")
+	_check(main.state.air_percent == air_before, "Продажа не меняет мировой запас")
+	await _approach(&"bridge")
+	_check("$0.05" in hint.text and "Купить" in hint.text, "Доступная покупка показывает точную цену")
+	await _press_e()
+	_check(main.state.bridge_open and main.state.money == 0.0, "Покупка за заработанные деньги")
+	await _press_e()
+	_check(main.state.bridge_open and main.state.money == 0.0, "Нет повторной оплаты")
+	print("integration: ошибок: ", failures)
+	quit(1 if failures else 0)

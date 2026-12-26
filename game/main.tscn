@@ -1,3 +1,21 @@
-[gd_scene format=3]
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://game/main.gd" id="1"]
+[ext_resource type="PackedScene" path="res://game/world/world.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://game/player/player.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://game/hands/hands.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://game/ui/hud.tscn" id="5"]
 
 [node name="Main" type="Node3D"]
+script = ExtResource("1")
+
+[node name="World" parent="." instance=ExtResource("2")]
+
+[node name="Player" parent="." instance=ExtResource("3")]
+position = Vector3(0, 0.05, 4)
+
+[node name="Hands" parent="Player/Camera" instance=ExtResource("4")]
+
+[node name="Hud" parent="." instance=ExtResource("5")]
+
+[editable path="Player"]
