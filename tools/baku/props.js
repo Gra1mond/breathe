@@ -1,14 +1,16 @@
-import { ball, block, cylinder, loft, material, mesh, tube } from './rooftop.js';
+import { ball, block, cylinder, loft, material, mesh, plate, tube } from './rooftop.js';
 
 for (const [key,name,hex,rough,metal] of [
   ['uiInk','Indigo trim','29364C',.76,0], ['cream','Canvas ivory','FFF2D9',.88,0],
   ['mint','Seafoam enamel','8BE1CE',.56,.12], ['coral','Oxide coral paint','DF7E71',.70,0],
   ['teal','Deep petrol paint','326369',.68,.08], ['bluegray','Blue-grey enamel','8EA4B0',.60,.08],
   ['pale','Warm zinc','E0E6E6',.53,.17], ['cedar','Warm composite decking','CAAB91',.83,0],
-  ['brick','Salmon masonry','BD8175',.94,0], ['brick2','Light clay masonry','D6A18A',.93,0],
-  ['limestone','Sunlit limestone','F0CCAB',.90,0], ['shadow','Facade recess','765D65',.90,0],
-  ['pane','Blue window glass','608394',.55,.10], ['paneLit','Sand window glass','E2BF93',.60,0],
-  ['roof','Rose roof membrane','C9A294',.95,0], ['film','Cool transparent film','ADE5EE',.28,0],
+  ['brick','Apricot painted masonry','DC8972',.94,0], ['brick2','Sunlit clay','E9A288',.93,0],
+  ['limestone','Warm sandstone','F5D1A3',.90,0], ['shadow','Plum facade recess','805664',.90,0],
+  ['pane','Petrol window glass','5F9BAA',.55,.10], ['paneLit','Amber window glass','E1B379',.60,0],
+  ['glint','Painted blue reflections','A9CFD0',.72,0], ['clayDark','Clay in shadow','BF6A61',.92,0],
+  ['foliage','Dusty jade leaves','588D72',.88,0], ['foliageLight','Sunlit jade leaves','8CB885',.88,0],
+  ['roof','Rose roof membrane','D8ABA1',.95,0], ['film','Cool transparent film','ADE5EE',.28,0],
   ['seal','Heat-welded cyan film','83C7D3',.48,0],
 ]) material(key,name,hex,rough,metal);
 
@@ -91,9 +93,10 @@ export function house() {
   B('Masonry carcass',[0,0,-9.05],[6.30,4.68,17.04],'brick',.045);
   B('Rusticated base',[0,0,-16.33],[6.40,4.78,2.55],'brick2',.065);
   B('Stone footing',[0,0,-17.68],[6.49,4.89,.26],'limestone',.038);
-  B('Cornice shadow',[0,0,-.508],[6.41,4.80,.16],'shadow',.032);
-  B('Overhanging limestone cornice',[0,0,-.362],[6.54,4.94,.24],'limestone',.051);
-  B('Flat roof membrane',[0,0,-.147],[6.60,5,.294],'roof',.033);
+  B('Plum cornice shadow',[0,0,-.60],[6.40,4.78,.16],'shadow',.035);
+  B('Overhanging limestone cornice',[0,0,-.418],[6.60,4.96,.22],'limestone',.054);
+  B('Petrol drip edge',[0,0,-.290],[6.65,5.04,.069],'teal',.018);
+  B('Flat rose roof membrane',[0,0,-.147],[6.60,5,.294],'roof',.033);
   for(const s of [-1,1]) {
     B('Seamed roof brush strip',[s*2.11,0,-.005],[.036,4.65,.010],'brick2',.003);
     B('Side roof coping',[s*3.19,0,.068],[.20,4.86,.136],'limestone',.035);
@@ -102,28 +105,49 @@ export function house() {
   B('Front coping left of landing',[-2.45,-2.394,.068],[1.50,.19,.136],'limestone',.035);
   B('Front coping right of landing',[1.65,-2.394,.068],[3.10,.19,.136],'limestone',.035);
   // One-segment chamfers for repeated facade profiles; rounder edges at hand scale only.
-  const trim=(name,at,size,key)=>B(name,at,size,key,.009,0,0,1);
+  const trim=(name,at,size,key)=>B(name,at,size,key,Math.min(.011,...size.map(v=>v*.24)),0,0,1);
   const front=(name,x,z,w,h,d,key,offset=0)=>trim(name,[x,-2.34-d/2-offset,z],[w,d,h],key);
   const face=(name,side,u,z,w,h,d,key,offset=0)=>{
     if(side===0) return front(name,u,z,w,h,d,key,offset);
     if(side===2) return trim(name,[u,2.34+d/2+offset,z],[w,d,h],key);
     return trim(name,[(side===1?1:-1)*(3.15+d/2+offset),u,z],[d,w,h],key);
   };
+  function windowShape(name,side,u,z,w,h,out,depth,key) {
+    const shoulder=h*.23;
+    const profile=[[-w/2,-h/2],[w/2,-h/2],[w/2,shoulder],
+      [w*.37,h*.43],[w*.16,h*.49],[-w*.16,h*.49],[-w*.37,h*.43],[-w/2,shoulder]];
+    const normal=[[0,-1],[1,0],[0,1],[-1,0]][side];
+    const tangent=[-normal[1],normal[0]], wall=side%2?3.15:2.34;
+    const ob=plate(name,profile.map(([x,y])=>[u+x,-wall-out,z+y]),depth,key);
+    ob.rotation_euler[2]=Math.atan2(tangent[1],tangent[0]);
+  }
   for(let side=0;side<4;side++) {
     const width=side%2?4.68:6.30,bays=side%2?2:3;
-    for(let floor=0;floor<6;floor++) {
-      const z=-1.56-floor*2.32;
-      if(floor<5) face('Continuous stone belt',side,0,z-.99,width+.12,.103,.061,'limestone');
-      for(let bay=0;bay<bays;bay++) {
-        const x=(bay-(bays-1)/2)*width*.248;
-        face('Painted window surround',side,x,z,.985,1.45,.086,'limestone');
-        face('Recessed sash',side,x,z,.790,1.24,.057,'uiInk',.082);
-        face('Glass inset',side,x,z,.663,1.106,.031,(floor+2*bay+side)%5===0?'paneLit':'pane',.135);
-        face('Sash rail',side,x,z+.049,.703,.044,.035,'cream',.164);
-        face('Stone stool',side,x,z-.636,1.094,.100,.24,'limestone');
-      }
-      for(const s of [-1,1]) face('Corner quoin',side,s*(width/2-.173),z-.48,.235,.264,.046,'brick2');
+    face('Upper frieze',side,0,-.86,width-.08,.36,.045,'clayDark');
+    for(let i=0;i<(side%2?7:9);i++) {
+      const u=(i-(side%2?3:4))*(side%2?.59:.66);
+      face('Sandstone cornice bracket',side,u,-.714,.192,.240,.16,'limestone',.016);
     }
+    for(let floor=0;floor<6;floor++) {
+      const z=-1.83-floor*2.25;
+      if(floor===1 || floor===4) face('Sandstone belt',side,0,z-1.04,width+.12,.145,.080,'limestone');
+      for(let bay=0;bay<bays;bay++) {
+        const x=(bay-(bays-1)/2)*width*.253;
+        const lit=(floor+2*bay+side)%5===0;
+        windowShape('Arched sandstone surround',side,x,z,1.094,1.53,.100,.106,'limestone');
+        windowShape('Deep plum window reveal',side,x,z-.016,.870,1.29,.119,.048,'shadow');
+        windowShape('Petrol inset glass',side,x,z-.028,.744,1.137,.126,.023,lit?'paneLit':'pane');
+        const localX=side>=2?-x:x;
+        face('Painted sash rail',side,localX,z-.055,.766,.056,.033,'cream',.121);
+        face('Sandstone sill',side,localX,z-.757,1.19,.113,.24,'limestone',-.017);
+        if(floor<4) face('Soft rectangular window glint',side,
+          (side>=2?-1:1)*(x-.17),z+.128,.087,.235,.018,lit?'limestone':'glint',.125);
+      }
+      for(const s of [-1,1]) face('Alternating corner stones',side,s*(width/2-.175),z-.59,
+        floor%2?.26:.34,.32,.052,'brick2');
+    }
+    for(const s of [-1,1]) face('Ground-floor pilaster',side,s*(width/2-.34),-16.45,
+      .34,2.15,.064,'limestone',.05);
   }
   front('Street entrance stone portal',0,-16.45,1.47,2.38,.16,'limestone');
   front('Paired shop doors',0,-16.56,1.19,2.03,.11,'teal',.16);
@@ -131,6 +155,11 @@ export function house() {
   front('Door mullion',0,-16.52,.062,1.91,.051,'cream',.32);
   front('Entrance rain hood',0,-15.17,2.28,.12,1.02,'teal');
   front('Rain hood fascia',0,-15.17,2.30,.15,.08,'mint',.99);
+  for(const s of [-1,1]) {
+    front('Ground-floor display frame',s*1.70,-16.42,.97,1.37,.12,'limestone',.045);
+    front('Ground-floor display glass',s*1.70,-16.39,.77,1.14,.039,'pane',.155);
+    front('Ground-floor apron',s*1.70,-17.31,.92,.33,.105,'clayDark',.047);
+  }
   // Exterior fire escape: alternating two flights, decks and simplified guard rails.
   const x0=-1.56;
   for(let i=0;i<5;i++) {
@@ -151,10 +180,19 @@ export function house() {
         [.19,.49,.039],'bluegray');
     }
   }
-  B('Rooftop service bulkhead',[1.52,.56,.47],[1.43,1.39,.94],'brick2',.045);
-  B('Service bulkhead capping',[1.52,.56,.94],[1.54,1.51,.135],'limestone',.04);
-  B('Service hatch',[1.52,-.145,.422],[.61,.067,.825],'teal',.027);
-  for(let i=0;i<4;i++) B('Service hatch louvre',[1.52,-.183,.462+i*.062],[.455,.027,.026],'bluegray',.005);
+  B('Raised stairwell',[1.55,.58,.59],[1.64,1.52,1.18],'brick2',.060);
+  B('Stairwell shadow band',[1.55,.58,1.137],[1.77,1.65,.126],'shadow',.032);
+  B('Stairwell rounded cap',[1.55,.58,1.236],[1.87,1.76,.157],'limestone',.050);
+  B('Petrol service door frame',[1.55,-.197,.533],[.836,.089,1.066],'shadow',.027);
+  B('Petrol service door',[1.55,-.249,.504],[.716,.081,1.008],'teal',.030);
+  B('Service door glass',[1.55,-.296,.75],[.43,.030,.243],'pane',.007);
+  B('Service door highlight',[1.453,-.315,.771],[.141,.014,.138],'glint',.004);
+  B('Service door brass pull',[1.805,-.307,.472],[.052,.060,.139],'limestone',.013);
+  B('Low roof planter',[2.26,-1.47,.176],[1.01,.53,.352],'clayDark',.048);
+  B('Planter rim',[2.26,-1.47,.319],[1.06,.59,.109],'brick2',.035);
+  for(const [x,y,z,w,h] of [[1.96,-1.47,.42,.20,.21],[2.20,-1.45,.51,.23,.30],
+    [2.44,-1.48,.47,.23,.25],[2.63,-1.43,.41,.14,.17]])
+    ball('Rounded rooftop shrub',[x,y,z],[w,.21,h],x<2.25?'foliage':'foliageLight',.17,12);
   for(const x of [-2.15,-1.63]) {
     cylinder('Short roof pipe',[x,.93,.25],.10,.50,'teal',false,16);
     cylinder('Spun rain cap',[x,.93,.515],.15,.080,'bluegray',false,16);

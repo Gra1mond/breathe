@@ -1,7 +1,6 @@
 // Baku 0.7.5 — run in a fresh session with this directory as script root.
-// params.out is absolute; params.preview adds turnarounds; params.characters adds editable .blend files and skips props.
-import { batch, vendor, vent } from './rooftop.js';
-import { hero } from './hero.js';
+// params.out is absolute; params.preview adds turnarounds; params.houseOnly exports the house and its editable scene.
+import { batch, vent } from './rooftop.js';
 import { bag, bridge, house, kiosk } from './props.js';
 
 const startup = {Camera:'CAMERA', Cube:'MESH', Light:'LIGHT'};
@@ -14,9 +13,6 @@ C.scene.display.shading.show_cavity = true;
 C.scene.display.shading.cavity_type = 'BOTH';
 const out = params.out;
 const assets = [
-  ['hero',[['Hero',hero]], [0,0,.80], [1.45,2.80,.52]],
-  ['guard_bronze',[['Guard bronze',()=>vendor(0,1.92,false)]], [0,.22,1.05], [1.85,3.91,.56]],
-  ['guard_peach',[['Guard peach',()=>vendor(0,2.00,true)]], [0,.22,1.09], [1.85,4.05,.56]],
   ['air_bag',[['Air pouch',bag]], [0,0,.125], [.24,.57,.22]],
   ['bridge',[['Retractable bridge',bridge]], [0,0,-.08], [2.76,4.20,3.1]],
   ['kiosk',[['KioskBody',()=>kiosk('body')],['CanvasHem',()=>kiosk('hem'),[0,-.63,2.64]]],
@@ -25,7 +21,8 @@ const assets = [
   ['vent',[['Twin-stack roof ventilation',vent]]],
 ];
 const result={};
-for(const [id, parts,target,offset] of (params.characters ? assets.slice(0,3) : assets)) {
+for(const [id, parts,target,offset] of assets) {
+  if(params.houseOnly && id!=='house') continue;
   const objects=parts.map(([name,build,at])=>{
     const object=batch(name,build);
     if(at) D.objects.get(object).location=at;
@@ -46,10 +43,10 @@ for(const [id, parts,target,offset] of (params.characters ? assets.slice(0,3) : 
         view('Three-quarter',x,-y,z),view('Side',Math.hypot(x,y),0,z*.25),view('Back',-x,y,z)]});
   }
   for (const name of objects) D.objects.remove(D.objects.get(name),{do_unlink:true});
-  if(params.characters) {
-    parts[0][1]();
+  if(params.houseOnly) {
+    house();
     C.view_layer.update();
-    await ba.session.save({path:`${out}/${id}.blend`,compress:true,copy:true});
+    await ba.session.save({path:`${out}/house.blend`,compress:true,copy:true});
     for(const ob of Array.from(D.objects)) D.objects.remove(ob,{do_unlink:true});
   }
 }
