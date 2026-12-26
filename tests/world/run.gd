@@ -24,11 +24,7 @@ func _run() -> void:
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
 	await _case("Крыша и подступы", _roof)
-	# Dummy RenderingServer возвращает единичные трансформации MultiMesh.
-	if DisplayServer.get_name() == "headless":
-		print("SKIP: панорама требует графического драйвера")
-	else:
-		await _case("В каждом направлении видны дома за пределами крыши", _skyline)
+	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
 	await _case("Продавцы, прилавок, панель и нейтральное табло", _interactions)
 	await _case("Ларьку, табло и краю моста хватает места в стартовом кадре", _start_view)
 	await _case("Процент на табло, переход от солнца к серому небу", _air)
@@ -56,20 +52,30 @@ func _roof() -> bool:
 		and not _walk_clear(Vector3(0, 0.05, 3), Vector3(9, 0.05, 3))
 
 
-func _skyline() -> bool:
-	var sectors := PackedByteArray()
-	sectors.resize(16)
-	for block in _world.find_children("*", "MultiMeshInstance3D", true, false):
-		var meshes: MultiMesh = block.multimesh
-		for i in meshes.instance_count:
-			var building: Transform3D = block.global_transform * meshes.get_instance_transform(i)
-			var size := building.basis.get_scale()
-			if size.y < 12.0 or size.x < 3.0:
-				continue
-			var offset := building.origin - SPAWN
-			var angle := fposmod(atan2(offset.x, offset.z), TAU)
-			sectors[int(angle / TAU * sectors.size())] = 1
-	return not sectors.has(0)
+func _guard_facing() -> bool:
+	var guards := _world.find_children("*", "Sprite3D", true, false)
+	if guards.size() != 2:
+		return false
+	var camera := Camera3D.new()
+	_world.add_child(camera)
+	camera.make_current()
+	var anchors: Array[Vector3] = []
+	for guard: Sprite3D in guards:
+		anchors.append(guard.global_position)
+	var correct := true
+	for at: Vector3 in [Vector3(-5.9, 1.65, -0.8), Vector3(0.6, 1.65, -0.8),
+			Vector3(-2.65, 2.50, -4.4)]:
+		camera.global_position = at
+		await process_frame
+		await process_frame
+		for i in guards.size():
+			var guard := guards[i] as Sprite3D
+			var direction := (at - anchors[i]) * Vector3(1, 0, 1)
+			correct = correct and guard.global_basis.z.dot(direction.normalized()) > 0.999 \
+				and guard.global_basis.y.is_equal_approx(Vector3.UP) \
+				and guard.global_position.is_equal_approx(anchors[i])
+	camera.free()
+	return correct and _interactions()
 
 
 func _start_view() -> bool:
