@@ -13,7 +13,8 @@ var focus: StringName = &""
 
 var _state: RefCounted
 var _collecting := false
-var _wheel_steps := 0
+var _press_direction := Vector3.ZERO
+var _pending_slot := -1
 var _mouse_captured := false
 
 @onready var _camera: Camera3D = $Camera
@@ -50,10 +51,18 @@ func _input(event: InputEvent) -> void:
 		var look: Vector2 = event.screen_relative * LOOK_RADIANS_PER_PIXEL
 		rotation.y = wrapf(rotation.y - look.x, -PI, PI)
 		_camera.rotation.x = clampf(_camera.rotation.x - look.y, -PITCH_LIMIT, PITCH_LIMIT)
-	elif event.is_action_pressed(&"slot_next"):
-		_wheel_steps += 1
-	elif event.is_action_pressed(&"slot_prev"):
-		_wheel_steps -= 1
+	elif event.is_action_pressed(&"interact"):
+		# Сохраняем направление до следующих событий мыши. Луч проверяем в физике.
+		_press_direction = -_camera.global_basis.z
+	elif event is InputEventKey and event.pressed and not event.echo:
+		for i in SLOT_ACTIONS.size():
+			if event.is_action_pressed(SLOT_ACTIONS[i]):
+				_pending_slot = i
+				break
+	elif event.is_action_pressed(&"slot_next") or event.is_action_pressed(&"slot_prev"):
+		var step := 1 if event.is_action_pressed(&"slot_next") else -1
+		var current: int = _state.selected if _pending_slot < 0 else _pending_slot
+		_pending_slot = posmod(current + step, SLOT_ACTIONS.size())
 
 
 func _physics_process(delta: float) -> void:
@@ -62,8 +71,10 @@ func _physics_process(delta: float) -> void:
 	if _state.bridge_open:
 		_finish()
 		return
-	_select_slot()
-	_update_focus()
+	if _pending_slot >= 0:
+		_state.select_slot(_pending_slot)
+		_pending_slot = -1
+	_set_focus(_ray_target())
 	var sprinting := Input.is_action_pressed(&"sprint")
 	var filling := _interact(delta, sprinting)
 	if _state.bridge_open:
@@ -86,23 +97,17 @@ func _set_mouse_capture(captured: bool) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if captured else Input.MOUSE_MODE_VISIBLE
 
 
-func _select_slot() -> void:
-	var selected: int = _state.selected
-	var index := selected
-	for i in SLOT_ACTIONS.size():
-		if Input.is_action_just_pressed(SLOT_ACTIONS[i]):
-			index = i
-			break
-	index = posmod(index + _wheel_steps, SLOT_ACTIONS.size())
-	_wheel_steps = 0
-	if index != selected:
-		_state.select_slot(index)
-
-
 func _interact(delta: float, sprinting: bool) -> bool:
-	if Input.is_action_just_pressed(&"interact"):
-		_collecting = focus == &""
-		match focus:
+	if _press_direction != Vector3.ZERO:
+		var target := focus
+		if not _press_direction.is_equal_approx(-_camera.global_basis.z):
+			var forward := _ray.target_position
+			_ray.target_position = _ray.global_basis.inverse() * _press_direction * forward.length()
+			target = _ray_target()
+			_ray.target_position = forward
+		_press_direction = Vector3.ZERO
+		_collecting = target == &""
+		match target:
 			&"sell":
 				_state.sell()
 			&"bridge":
@@ -122,7 +127,7 @@ func _move(delta: float, speed: float) -> void:
 	move_and_slide()
 
 
-func _update_focus() -> void:
+func _ray_target() -> StringName:
 	_ray.force_raycast_update()
 	var target: StringName = &""
 	var body := _ray.get_collider() as StaticBody3D
@@ -132,7 +137,7 @@ func _update_focus() -> void:
 				target = &"sell"
 			"bridge":
 				target = &"bridge"
-	_set_focus(target)
+	return target
 
 
 func _set_focus(target: StringName) -> void:

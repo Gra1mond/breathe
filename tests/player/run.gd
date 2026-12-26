@@ -44,7 +44,7 @@ func _initialize() -> void:
 	for test in [_focus_obeys_line_of_sight, _hold_does_not_turn_into_a_sale,
 			_sprint_interrupts_collection, _slot_selection_precedes_collection,
 			_bridge_requires_a_new_press_and_ends_control, _mouse_looks_only_while_captured,
-			_mouse_aim_controls_interaction]:
+			_mouse_aim_controls_interaction, _turn_during_press]:
 		_spawn_player()
 		var before := _failures
 		if await test.call() != true:
@@ -156,6 +156,33 @@ func _mouse_aim_controls_interaction() -> bool:
 	await _step()
 	_key(KEY_E, false)
 	_expect(_state.sales == 1, "E продаёт после наведения мышью")
+	return true
+
+
+func _turn_during_press() -> bool:
+	var target := _box(Vector3(0, 1.65, 2), Vector3(0.8, 0.8, 0.2), 2, "sell")
+	await _step(12)
+	for action in ["sell", "bridge"]:
+		target.set_meta("interaction", action)
+		_mouse_motion(Vector2(0, 320))
+		await _step()
+		_expect(_player.focus == &"", "Перед нажатием смотрим мимо цели")
+		_key(KEY_E, true)
+		_mouse_motion(Vector2(0, -320))
+		await _step()
+		_expect(_player.focus == StringName(action), "Поворот навёл прицел на цель")
+		_expect(_state.sales == 0 and _state.purchase_attempts == 0,
+			"Поворот после E в том же такте не вызывает " + action)
+		_key(KEY_E, false)
+		await _step()
+	# Обратный порядок: поворот ДО нажатия учитывается сразу.
+	_mouse_motion(Vector2(0, 320))
+	await _step()
+	_mouse_motion(Vector2(0, -320))
+	_key(KEY_E, true)
+	await _step()
+	_key(KEY_E, false)
+	_expect(_state.purchase_attempts == 1, "Нажатие после поворота использует новый прицел")
 	return true
 
 
