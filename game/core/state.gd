@@ -12,6 +12,7 @@ var bridge_open := false
 var bridge_price := Balance.BRIDGE_PRICE
 
 # Суммирование Кэхэна сохраняет малые доли при тысячах продаж и шагов сбора.
+var _fill_errors: Array[float] = [0.0, 0.0, 0.0, 0.0, 0.0]
 var _money_error := 0.0
 var _air_error := 0.0
 
@@ -27,10 +28,9 @@ func collect(seconds: float) -> bool:
 	var before := slots[selected]
 	if bridge_open or seconds <= 0.0 or before < 0.0 or before == 1.0:
 		return false
-	var after := before + seconds / Balance.FILL_SECONDS
-	# 240 шагов по 1/60 с дают чуть меньше единицы из-за погрешности float.
-	if after >= 1.0 - 1e-12:
-		after = 1.0
+	var increment := seconds / Balance.FILL_SECONDS - _fill_errors[selected]
+	var after := minf(1.0, before + increment)
+	_fill_errors[selected] = (after - before) - increment
 	if after == before:
 		return false
 	slots[selected] = after
@@ -51,6 +51,7 @@ func sell() -> float:
 		if slots[index] > 0.0:
 			volume += slots[index]
 			slots[index] = 0.0
+			_fill_errors[index] = 0.0
 	if volume == 0.0:
 		return 0.0
 	var revenue := volume * Balance.BAG_PRICE

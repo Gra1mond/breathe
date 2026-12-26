@@ -13,6 +13,7 @@ func _initialize() -> void:
 		_switch_and_resume,
 		_fill_in_physics_steps,
 		_sell_partial_bag,
+		_half_bags_in_physics_steps,
 		_sell_all_bags,
 		_bridge_milestone,
 		_air_floor,
@@ -94,6 +95,21 @@ func _sell_partial_bag() -> bool:
 	state.collect(2.0)
 	state.sell()
 	_check(state.money == 0.05, "Две продажи половин дают полную цену")
+	return true
+
+
+func _half_bags_in_physics_steps() -> bool:
+	var state := State.new()
+	for bag in 4000:
+		for tick in 120:
+			state.collect(1.0 / 60.0)
+		state.sell()
+		if bag == 0:
+			_check(state.money == 0.025, "120 тактов дают ровно половину цены")
+		elif bag == 1:
+			_check(state.money == 0.05, "Две половины по 120 тактов стоят как полный пакет")
+	_check(state.money == 100.0 and state.air_percent == 80.0, "4000 половин равны 2000 полных пакетов")
+	_check(state.buy_bridge() and state.money == 0.0, "Переход доступен после 4000 половин")
 	return true
 
 
