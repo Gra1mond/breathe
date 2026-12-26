@@ -103,10 +103,22 @@ func _art_leaves_aim_and_hud_clear() -> bool:
 		camera.rotate_object_local(Vector3.RIGHT, 0.2)
 		await process_frame
 		var band := Rect2(0.0, dimensions.y * 0.575, dimensions.x, dimensions.y * 0.305)
-		for group in ["Bag", "LeftArm", "RightArm"]:
-			var bounds := _art_bounds(group)
-			if not bounds.has_area() or not band.encloses(bounds):
-				return false
+		_hands.call("set_fill", 1.0)
+		if not band.encloses(_art_bounds("Bag")):
+			return false
+		for fill in [1.0, -1.0]:
+			_hands.call("set_fill", fill)
+			for arm in ["LeftArm", "RightArm"]:
+				var bounds := _art_bounds(arm)
+				if bounds.position.y < band.position.y or bounds.end.y < dimensions.y:
+					return false
+				# На высоте инвентаря рукава должны расходиться в стороны от слотов.
+				var sleeve := _hands.find_child(arm, true, false) as Node2D
+				for patch in sleeve.find_children("*", "Polygon2D", true, false):
+					for point in patch.polygon:
+						var pixel: Vector2 = patch.get_global_transform_with_canvas() * point
+						if pixel.y > band.end.y and absf(pixel.x - dimensions.x * 0.5) < 180.0:
+							return false
 	return true
 
 
