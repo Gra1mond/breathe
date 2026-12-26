@@ -1,0 +1,70 @@
+extends Node2D
+
+# UV-like coordinates: ±1 at the two pinches, v=0 on the mouth, v=1 at the base.
+var _pieces: Array[Polygon2D] = []
+var _silhouettes: Array[PackedVector2Array] = []
+
+
+func _ready() -> void:
+	_piece(Color(0.12, 0.28, 0.36, 0.12), [-1, 0, -0.83, -0.20, -0.46, -0.40,
+		-0.08, -0.45, 0.32, -0.43, 0.72, -0.29, 1, 0, 1.07, 0.24, 1.10, 0.49,
+		1.03, 0.78, 0.81, 0.95, 0.46, 1.03, -0.28, 1.06, -0.72, 0.98,
+		-0.97, 0.81, -1.10, 0.52, -1.10, 0.26])
+	_piece(Color(0.71, 0.94, 0.98, 0.18), [-1, 0, -0.82, -0.17, -0.46, -0.36,
+		-0.08, -0.41, 0.32, -0.39, 0.72, -0.25, 1, 0, 1.045, 0.25, 1.07, 0.49,
+		1.00, 0.76, 0.79, 0.92, 0.45, 1.00, -0.28, 1.025, -0.70, 0.95,
+		-0.94, 0.79, -1.07, 0.51, -1.07, 0.26])
+	# Side gussets and heat-sealed hem leave the middle nearly clear.
+	_piece(Color(0.58, 0.89, 0.94, 0.35), [-1, 0, -0.87, 0.15, -0.91, 0.39,
+		-0.83, 0.70, -0.69, 0.90, -0.91, 0.79, -1.04, 0.55, -1.07, 0.25])
+	_piece(Color(0.31, 0.69, 0.78, 0.36), [1, 0, 1.05, 0.27, 1.06, 0.50,
+		0.98, 0.75, 0.79, 0.92, 0.58, 0.97, 0.78, 0.77, 0.91, 0.55,
+		0.92, 0.32, 0.88, 0.19])
+	_piece(Color(0.68, 0.95, 0.97, 0.65), [-0.92, 0.77, -0.70, 0.91, -0.26, 0.98,
+		0.45, 0.95, 0.79, 0.88, 0.98, 0.75, 0.81, 0.94, 0.45, 1.015,
+		-0.26, 1.045, -0.71, 0.97])
+	_piece(Color(0.90, 1.0, 1.0, 0.86), [-1, 0, -0.82, -0.18, -0.46, -0.37,
+		-0.08, -0.425, 0.32, -0.40, 0.72, -0.26, 1, 0, 0.72, -0.19,
+		0.32, -0.33, -0.08, -0.35, -0.46, -0.30, -0.82, -0.11])
+	_piece(Color(0.97, 1.0, 1.0, 0.84), [-0.76, 0.29, -0.62, 0.16, -0.41, 0.09,
+		-0.20, 0.08, -0.39, 0.15, -0.58, 0.26, -0.69, 0.31])
+	_piece(Color(0.94, 1.0, 1.0, 0.68), [-0.81, 0.42, -0.75, 0.34, -0.68, 0.32,
+		-0.73, 0.40, -0.78, 0.46])
+	_piece(Color(0.83, 0.98, 1.0, 0.58), [0.89, 0.16, 0.70, 0.28, 0.52, 0.29,
+		0.33, 0.24, 0.52, 0.32, 0.71, 0.32])
+	_piece(Color(0.19, 0.47, 0.57, 0.39), [-0.83, 0.70, -0.55, 0.54, -0.15, 0.60,
+		0.09, 0.70, -0.16, 0.64, -0.55, 0.59])
+	_piece(Color(0.87, 0.98, 1.0, 0.64), [0.25, 0.85, 0.70, 0.66, 0.56, 0.82])
+
+
+func _deform(fill: float, width: float, flutter: float) -> void:
+	var tautness := 1.0 - fill
+	var rise := lerpf(19.0, 121.0, fill)
+	var drop := lerpf(35.0, 112.0, fill)
+	for i in _pieces.size():
+		var shape := _silhouettes[i]
+		var points := PackedVector2Array()
+		points.resize(shape.size())
+		for j in shape.size():
+			var uv := shape[j]
+			var freedom := clampf(1.0 - absf(uv.x), 0.0, 1.0)
+			# The fold phase is shared across each vertical section so the narrow
+			# lip and seam strips cannot cross when the bag is small.
+			var fold := sin(uv.x * 7.0) * 4.0 * tautness
+			var y := uv.y * (rise if uv.y < 0.0 else drop)
+			y += freedom * (fold + flutter * (1.0 - 0.5 * absf(uv.y)))
+			var x := uv.x * width + freedom * flutter * 0.5
+			points[j] = Vector2(x, y)
+		_pieces[i].polygon = points
+
+
+func _piece(color: Color, coordinates: Array) -> void:
+	var polygon := Polygon2D.new()
+	polygon.color = color
+	polygon.antialiased = true
+	add_child(polygon)
+	_pieces.append(polygon)
+	var points := PackedVector2Array()
+	for i in range(0, coordinates.size(), 2):
+		points.append(Vector2(coordinates[i], coordinates[i + 1]))
+	_silhouettes.append(points)
