@@ -1,0 +1,71 @@
+extends RefCounted
+
+signal changed()
+
+const Balance = preload("res://game/core/balance.gd")
+
+var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
+var selected := 0
+var money := 0.0
+var air_percent := Balance.INITIAL_AIR_PERCENT
+var bridge_open := false
+var bridge_price := Balance.BRIDGE_PRICE
+
+# Суммирование Кэхэна сохраняет малые доли при тысячах продаж и шагов сбора.
+var _money_error := 0.0
+var _air_error := 0.0
+
+
+func select_slot(index: int) -> void:
+	if bridge_open or index == selected or index < 0 or index >= slots.size():
+		return
+	selected = index
+	changed.emit()
+
+
+func collect(seconds: float) -> bool:
+	var before := slots[selected]
+	if bridge_open or seconds <= 0.0 or before < 0.0 or before == 1.0:
+		return false
+	var after := before + seconds / Balance.FILL_SECONDS
+	# 240 шагов по 1/60 с дают чуть меньше единицы из-за погрешности float.
+	if after >= 1.0 - 1e-12:
+		after = 1.0
+	if after == before:
+		return false
+	slots[selected] = after
+	if air_percent > Balance.MIN_AIR_PERCENT:
+		var cost := (after - before) * Balance.AIR_POINTS_PER_BAG - _air_error
+		var remaining := air_percent - cost
+		_air_error = (air_percent - remaining) - cost
+		air_percent = maxf(Balance.MIN_AIR_PERCENT, remaining)
+	changed.emit()
+	return true
+
+
+func sell() -> float:
+	if bridge_open:
+		return 0.0
+	var volume := 0.0
+	for index in slots.size():
+		if slots[index] > 0.0:
+			volume += slots[index]
+			slots[index] = 0.0
+	if volume == 0.0:
+		return 0.0
+	var revenue := volume * Balance.BAG_PRICE
+	var credit := revenue - _money_error
+	var total := money + credit
+	_money_error = (total - money) - credit
+	money = total
+	changed.emit()
+	return revenue
+
+
+func buy_bridge() -> bool:
+	if bridge_open or money < bridge_price:
+		return false
+	money -= bridge_price
+	bridge_open = true
+	changed.emit()
+	return true
