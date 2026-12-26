@@ -1,7 +1,11 @@
 extends Node3D
 
-const VENDORS := preload("res://game/models/vendors.glb")
+const GUARD_BRONZE := preload("res://game/world/guard_bronze.svg")
+const GUARD_PEACH := preload("res://game/world/guard_peach.svg")
 const VENT := preload("res://game/models/vent.glb")
+const KIOSK := preload("res://game/models/kiosk.glb")
+const BRIDGE := preload("res://game/models/bridge.glb")
+const HOUSE := preload("res://game/models/house.glb")
 
 const ROOF_EDGE := -4.8
 const BRIDGE_X := 4.2
@@ -10,16 +14,15 @@ const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
 
-const INK := Color("293e55")
+const INK := Color("29364c")
 const CREAM := Color("fff2d9")
 const MINT := Color("8be1ce")
-const CORAL := Color("e77567")
-const DARK_TEAL := Color("22565f")
+const CORAL := Color("df7e71")
+const DARK_TEAL := Color("326369")
+const EDGE := Color("8ea4b0")
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _cube := BoxMesh.new()
-var _oval := SphereMesh.new()
-var _drum := CylinderMesh.new()
 var _gate: StaticBody3D
 var _gate_art: Node3D
 var _bridge_art: Node3D
@@ -32,21 +35,17 @@ var _air := 100.0
 var _sky: ProceduralSkyMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
-var _city_colors: Dictionary[Color, StandardMaterial3D] = {}
+var _guards: Array[Sprite3D] = []
+var _house_materials: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 
 
 func _ready() -> void:
-	_oval.radial_segments = 20
-	_oval.rings = 10
-	_drum.radial_segments = 20
-	_drum.rings = 1
 	_build_roof()
 	_build_shop()
 	_build_air_board()
 	_build_bridge_panel()
 	_build_crossing()
 	_build_vents()
-	_build_city()
 	_build_light()
 	_apply_air()
 
@@ -92,21 +91,37 @@ func _apply_air() -> void:
 	_sky.ground_bottom_color = Color("aabec0").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
 	_environment.fog_density = lerpf(0.005, 0.016, loss)
-	for color in _city_colors:
+	for source in _house_materials:
+		var color := source.albedo_color
 		var gray := color.get_luminance()
 		var dim := Color(gray * 0.86, gray * 0.95, gray)
-		_city_colors[color].albedo_color = color.lerp(dim, loss * 0.84)
+		_house_materials[source].albedo_color = color.lerp(dim, loss * 0.84)
 
 
 func _process(delta: float) -> void:
 	_wind_time = fmod(_wind_time + delta, TAU * 10.0)
 	var gust := 0.5 + 0.5 * sin(_wind_time * 0.7)
 	_awning_hem.rotation.x = sin(_wind_time * 2.6) * (0.05 + 0.19 * gust)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		for guard in _guards:
+			var offset := camera.global_position - guard.global_position
+			if Vector2(offset.x, offset.z).length_squared() > 0.000001:
+				guard.global_rotation.y = atan2(offset.x, offset.z)
 
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("e8b798"))
+	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("deb59e"))
+	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ce907b"))
+	var ground := _box(roof, Vector3(0, -18.20, 0), Vector3(800, 0.4, 800), Color("879ba3"))
+	var ground_material := ground.material_override as StandardMaterial3D
+	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
+		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("cb9d8b"))
+	for z in [-2.2, 0.4, 3.0]:
+		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("cb9d8b"))
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
@@ -131,48 +146,32 @@ func _build_shop() -> void:
 	var shop := _group(self, "AirKiosk", Vector3(-2.65, 0, -2.75))
 	var counter := _body(shop, "Counter", Vector3.ZERO, "sell")
 	_shape(counter, Vector3(0, 0.6, 0.05), Vector3(3.28, 1.2, 0.82))
-	_box(counter, Vector3(0, 0.47, 0.04), Vector3(3.15, 0.94, 0.72), DARK_TEAL)
-	_box(counter, Vector3(0, 0.09, 0.41), Vector3(3.22, 0.16, 0.04), INK)
-	_box(counter, Vector3(0, 1.13, 0.05), Vector3(3.28, 0.14, 0.82), CREAM)
-	_box(counter, Vector3(0, 1.025, 0.47), Vector3(3.2, 0.055, 0.038), CORAL)
-	for side in [-1.0, 1.0]:
-		_box(counter, Vector3(side * 1.45, 0.55, 0.42), Vector3(0.15, 0.8, 0.07), Color("39757a"))
-		_box(shop, Vector3(side * 1.52, 1.55, -0.95), Vector3(0.105, 3.1, 0.13), INK)
-		_box(shop, Vector3(side * 1.52, 2.63, -0.3), Vector3(0.09, 0.075, 1.38), INK)
-	_box(counter, Vector3(0, 0.62, 0.421), Vector3(2.49, 0.36, 0.08), INK)
-	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.466), 64, 0.0035, CREAM)
-	_solid(shop, "KioskBack", Vector3(0, 0.47, -0.91), Vector3(3.15, 0.94, 0.14), DARK_TEAL)
-	shop.add_child(VENDORS.instantiate())
-	_vendor_collider(shop, -0.69, 0.0)
-	_vendor_collider(shop, 0.69, 0.08)
-	_build_awning(shop)
+	var model := KIOSK.instantiate() as Node3D
+	shop.add_child(model)
+	_awning_hem = model.get_node("CanvasHem") as Node3D
+	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.458), 64, 0.0035, CREAM)
+	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
+	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
+	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
+	_add_guard(shop, 0.69, 0.08, GUARD_PEACH, 2.32)
 
 
-func _build_awning(shop: Node3D) -> void:
-	_awning_hem = _group(shop, "CanvasHem", Vector3(0, 2.64, 0.63))
-	const STRIPE := 0.34
-	# Canvas profile in (depth, height), from back beam to the free edge.
-	const PROFILE := [Vector2(-1.04, 3.06), Vector2(-0.49, 3.0),
-		Vector2(0.08, 2.85), Vector2(0.63, 2.64)]
-	for i in 10:
-		var x := (i - 4.5) * STRIPE
-		var color := CORAL if i % 2 == 0 else CREAM
-		for section in PROFILE.size() - 1:
-			var from: Vector2 = PROFILE[section]
-			var to: Vector2 = PROFILE[section + 1]
-			var center := (from + to) * 0.5
-			var canvas := _box(shop, Vector3(x, center.y, center.x),
-				Vector3(STRIPE, 0.035, from.distance_to(to) + 0.01), color)
-			canvas.rotation.x = (from - to).angle() - PI
-		_box(_awning_hem, Vector3(x, -0.041, 0), Vector3(STRIPE, 0.10, 0.034), color)
-		_mesh(_awning_hem, _oval, Vector3(x, -0.085, 0), Vector3(STRIPE, 0.15, 0.034), color)
-		_box(_awning_hem, Vector3(x, -0.089, 0.018), Vector3(STRIPE, 0.014, 0.008), color.darkened(0.13))
-
-
-func _vendor_collider(shop: Node3D, x: float, lift: float) -> void:
+func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
 	var body := _body(shop, "Vendor", Vector3(x, 0, -0.3), "sell")
 	_shape(body, Vector3(0, 1.43 + lift, 0), Vector3(1.19, 0.7, 0.54))
 	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.52, 0.56, 0.48))
+	var guard := Sprite3D.new()
+	guard.name = "Illustration"
+	guard.texture = texture
+	guard.pixel_size = height / texture.get_height()
+	guard.position.y = height * 0.5 - 0.025
+	guard.double_sided = false
+	guard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	guard.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	guard.alpha_scissor_threshold = 0.42
+	guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(guard)
+	_guards.append(guard)
 
 
 func _build_air_board() -> void:
@@ -213,35 +212,27 @@ func _build_crossing() -> void:
 	_shape(_bridge_floor, Vector3.ZERO, Vector3(BRIDGE_WIDTH, 0.2, BRIDGE_LENGTH))
 	_bridge_floor.collision_layer = 0
 	_bridge_art = _group(crossing, "RetractableDeck", Vector3(BRIDGE_X, -0.51, -2.93))
-	_box(_bridge_art, Vector3(0, -0.115, 0), Vector3(BRIDGE_WIDTH, 0.19, BRIDGE_LENGTH), DARK_TEAL)
-	for slat in 12:
-		var step := BRIDGE_LENGTH / 12.0
-		_box(_bridge_art, Vector3(0, -0.026, (slat - 5.5) * step),
-			Vector3(BRIDGE_WIDTH - 0.13, 0.052, step - 0.022), CREAM if slat % 2 == 0 else Color("d9c4a6"))
+	_bridge_art.add_child(BRIDGE.instantiate())
 	for side in [-1.0, 1.0]:
-		_box(_bridge_art, Vector3(side * 0.865, -0.03, 0), Vector3(0.07, 0.085, BRIDGE_LENGTH), MINT)
 		_box(crossing, Vector3(BRIDGE_X + side * 0.98, -0.12, ROOF_EDGE - 0.11),
 			Vector3(0.17, 0.25, 0.55), INK)
 	var neighbor := _group(crossing, "Neighbor", Vector3(5.0, 0, LANDING_EDGE - 2.5))
-	_solid(neighbor, "Landing", Vector3(0, -0.22, 0), Vector3(6.6, 0.44, 5), Color("d8b5a1"))
-	_box(neighbor, Vector3(0, -9.2, 0), Vector3(6.35, 17.52, 4.76), Color("649ea9"))
-	_box(neighbor, Vector3(0, -0.49, 0), Vector3(6.5, 0.2, 4.92), Color("a6cdc5"))
-	for level in 5:
-		for bay in 4:
-			var x := (bay - 1.5) * 1.44
-			var y := -1.34 - level * 1.7
-			_box(neighbor, Vector3(x, y, 2.39), Vector3(0.87, 0.93, 0.05), INK)
-			_box(neighbor, Vector3(x, y, 2.423), Vector3(0.71, 0.77, 0.044), Color("a9d4cf"))
-			_box(neighbor, Vector3(x, y - 0.43, 2.46), Vector3(0.95, 0.08, 0.18), CREAM)
+	var landing := _body(neighbor, "Landing", Vector3.ZERO)
+	_shape(landing, Vector3(0, -0.22, 0), Vector3(6.6, 0.44, 5))
+	var house := HOUSE.instantiate() as Node3D
+	house.name = "ReferenceHouse"
+	neighbor.add_child(house)
+	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		for surface in model.mesh.get_surface_count():
+			var source := model.mesh.surface_get_material(surface) as StandardMaterial3D
+			if not _house_materials.has(source):
+				_house_materials[source] = source.duplicate() as StandardMaterial3D
+			model.set_surface_override_material(surface, _house_materials[source])
 	_rail(neighbor, Vector3(-3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(0, 0, -2.4), 6.4)
 	_rail(neighbor, Vector3(-2.45, 0, 2.4), 1.5)
 	_rail(neighbor, Vector3(1.65, 0, 2.4), 3.1)
-	var service := _group(neighbor, "VentSilhouette", Vector3(1.6, 0, -1.38))
-	_box(service, Vector3(0, 0.39, 0), Vector3(1.35, 0.78, 0.9), DARK_TEAL)
-	_mesh(service, _drum, Vector3(0.28, 0.98, 0), Vector3(0.45, 0.5, 0.45), Color("8eaeaf"))
-	_mesh(service, _drum, Vector3(0.28, 1.27, 0), Vector3(0.59, 0.11, 0.59), INK)
 
 
 func _build_light() -> void:
@@ -279,86 +270,6 @@ func _build_vents() -> void:
 		vent.add_child(VENT.instantiate())
 
 
-func _build_city() -> void:
-	var city := _group(self, "CityBackdrop", Vector3.ZERO)
-	var batches: Dictionary[Color, Array] = {}
-	const PALETTE := [Color("5eacb1"), Color("7fabc5"), Color("e8a68c"),
-		Color("efc59f"), Color("71a7a4"), Color("c18f96")]
-	# Staggered blocks: nearer roofs stay below the kiosk; taller silhouettes frame it.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31129
-	# Each side faces the roof. Wider outer rows fill the corners without overlapping.
-	for side in 4:
-		var facing := Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
-		var street: Dictionary[Color, Array] = {}
-		for row in 4:
-			var radius := 19.0 + row * 12.0
-			var count := floori((radius - 4.0) / 7.2)
-			for column in range(-count, count + 1):
-				var x := column * 7.2 + rng.randf_range(-0.4, 0.4)
-				var z := -radius + rng.randf_range(-0.6, 0.6)
-				var w := rng.randf_range(4.4, 6.4)
-				var d := rng.randf_range(5.0, 8.0)
-				var top := rng.randf_range(-3.0, 5.0) + row * 2.5
-				if side == 0 and row == 0 and absf(x) < 14.0:
-					top = minf(top, -0.8)
-				var color: Color = PALETTE[posmod(column + row * 2 + side, PALETTE.size())]
-				_batch_building(street, x, z, w, d, top, color, row, (column + row) % 3 == 0)
-		for color in street:
-			if not batches.has(color):
-				batches[color] = []
-			for transform_in_street in street[color]:
-				batches[color].append(facing * transform_in_street)
-	for color in batches:
-		var instances := MultiMesh.new()
-		instances.transform_format = MultiMesh.TRANSFORM_3D
-		instances.mesh = _cube
-		var transforms: Array = batches[color]
-		instances.instance_count = transforms.size()
-		for i in transforms.size():
-			instances.set_instance_transform(i, transforms[i])
-		var model := MultiMeshInstance3D.new()
-		model.multimesh = instances
-		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		_city_colors[color] = material
-		model.material_override = material
-		city.add_child(model)
-	_box(city, Vector3(0, -18.2, 0), Vector3(150, 0.4, 150), Color("687a80"))
-	_box(city, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ce907b"))
-
-
-func _batch_building(batches: Dictionary[Color, Array], x: float, z: float, w: float,
-		d: float, top: float, color: Color, row: int, stepped: bool) -> void:
-	var center_y := (top - 18.0) * 0.5
-	var front := z + d * 0.5
-	_batch_box(batches, Vector3(x, center_y, z), Vector3(w, top + 18.0, d), color)
-	_batch_box(batches, Vector3(x, top - 0.1, z), Vector3(w + 0.27, 0.3, d + 0.24), Color("d6bfac"))
-	var service_height := 0.9 if stepped else 0.44
-	_batch_box(batches, Vector3(x + w * 0.17, top + service_height * 0.5, z - d * 0.11),
-		Vector3(w * 0.43, service_height, d * 0.44), color)
-	if stepped:
-		_batch_box(batches, Vector3(x + w * 0.17, top + 1.67, z - d * 0.11),
-			Vector3(0.09, 1.55, 0.09), Color("708395"))
-		_batch_box(batches, Vector3(x + w * 0.17, top + 2.22, z - d * 0.11),
-			Vector3(0.84, 0.055, 0.06), Color("708395"))
-	for floor_index in (4 if row < 2 else 3):
-		var y := top - 1.34 - floor_index * 1.61
-		for bay in 3:
-			var at_x := x + (bay - 1) * w * 0.285
-			var glass := Color("dfc49d") if bay == (floor_index + row) % 3 else Color("607e92")
-			_batch_box(batches, Vector3(at_x, y, front + 0.025), Vector3(w * 0.123, 0.78, 0.075), glass)
-			if row == 0:
-				_batch_box(batches, Vector3(at_x, y - 0.41, front + 0.09), Vector3(w * 0.15, 0.105, 0.23), Color("d6bfac"))
-
-
-func _batch_box(batches: Dictionary[Color, Array], at: Vector3, size: Vector3, color: Color) -> void:
-	if not batches.has(color):
-		batches[color] = []
-	batches[color].append(Transform3D(Basis.from_scale(size), at))
-
-
 func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float, color: Color) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
@@ -382,6 +293,7 @@ func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> Sta
 		body.rotation.y = PI * 0.5
 	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.13))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
+	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)
 	_box(body, Vector3(0, 0.57, 0), Vector3(length, 0.05, 0.055), INK)
 	_box(body, Vector3(0, 0.075, 0), Vector3(length, 0.15, 0.22), Color("c48979"))
 	var spans := ceili(length / 2.1)
