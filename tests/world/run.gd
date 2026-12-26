@@ -8,7 +8,7 @@ var _failures := 0
 
 
 func _initialize() -> void:
-	create_timer(4.0, true, false, true).timeout.connect(_timed_out)
+	create_timer(4.0).timeout.connect(_timed_out)
 	call_deferred("_run")
 
 
@@ -24,6 +24,11 @@ func _run() -> void:
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
 	await _case("Крыша и подступы", _roof)
+	# Dummy RenderingServer возвращает единичные трансформации MultiMesh.
+	if DisplayServer.get_name() == "headless":
+		print("SKIP: панорама требует графического драйвера")
+	else:
+		await _case("В каждом направлении видны дома за пределами крыши", _skyline)
 	await _case("Продавцы, прилавок, панель и нейтральное табло", _interactions)
 	await _case("Ларьку, табло и краю моста хватает места в стартовом кадре", _start_view)
 	await _case("Процент на табло, переход от солнца к серому небу", _air)
@@ -49,6 +54,22 @@ func _roof() -> bool:
 		and not _walk_clear(Vector3(0, 0.05, 4), Vector3(0, 0.05, 7)) \
 		and not _walk_clear(Vector3(0, 0.05, 3), Vector3(-9, 0.05, 3)) \
 		and not _walk_clear(Vector3(0, 0.05, 3), Vector3(9, 0.05, 3))
+
+
+func _skyline() -> bool:
+	var sectors := PackedByteArray()
+	sectors.resize(16)
+	for block in _world.find_children("*", "MultiMeshInstance3D", true, false):
+		var meshes: MultiMesh = block.multimesh
+		for i in meshes.instance_count:
+			var building: Transform3D = block.global_transform * meshes.get_instance_transform(i)
+			var size := building.basis.get_scale()
+			if size.y < 12.0 or size.x < 3.0:
+				continue
+			var offset := building.origin - SPAWN
+			var angle := fposmod(atan2(offset.x, offset.z), TAU)
+			sectors[int(angle / TAU * sectors.size())] = 1
+	return not sectors.has(0)
 
 
 func _start_view() -> bool:

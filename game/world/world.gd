@@ -80,9 +80,9 @@ func _apply_air() -> void:
 	if _air_readout.text != displayed:
 		_air_readout.text = displayed
 	_sun.light_color = Color("ffdfae").lerp(Color("adc3eb"), loss)
-	_sun.light_energy = lerpf(1.24, 0.29, loss)
+	_sun.light_energy = lerpf(0.96, 0.25, loss)
 	_environment.ambient_light_color = Color("c9e7ff").lerp(Color("aab6cf"), loss)
-	_environment.ambient_light_energy = lerpf(0.55, 0.39, loss)
+	_environment.ambient_light_energy = lerpf(0.45, 0.32, loss)
 	_sky.sky_top_color = Color("549ed4").lerp(Color("535f72"), loss)
 	_sky.sky_horizon_color = Color("e1f3ed").lerp(Color("a1aab6"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
@@ -197,7 +197,7 @@ func _build_air_board() -> void:
 	_box(board, Vector3(0, 0.65, -0.06), Vector3(0.21, 1.18, 0.24), DARK_TEAL)
 	_box(board, Vector3(0, 1.73, -0.06), Vector3(1.61, 1.11, 0.21), CREAM)
 	_box(board, Vector3(0, 1.73, 0.05), Vector3(1.49, 0.99, 0.04), INK)
-	_letter(board, "ВОЗДУХ В ГОРОДЕ", Vector3(0, 2.035, 0.076), 56, 0.00195, CREAM)
+	_letter(board, "ВОЗДУХ В МИРЕ", Vector3(0, 2.035, 0.076), 56, 0.00245, CREAM)
 	_air_readout = _letter(board, "100.00%", Vector3(0, 1.708, 0.076), 96, 0.0031, MINT)
 	_box(board, Vector3(0, 1.373, 0.076), Vector3(1.14, 0.023, 0.015), DARK_TEAL)
 	for tick in 5:
@@ -310,17 +310,28 @@ func _build_city() -> void:
 	# Staggered blocks: nearer roofs stay below the kiosk; taller silhouettes frame it.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31129
-	for row in 4:
-		for column in range(-8, 9):
-			var x := column * 7.2 + float(row % 2) * 3.6 + rng.randf_range(-0.85, 0.85)
-			var z := -19.0 - row * 13.0 + rng.randf_range(-0.85, 0.85)
-			var w := rng.randf_range(4.4, 6.65)
-			var d := rng.randf_range(5.0, 9.0)
-			var top := rng.randf_range(-4.0, 4.5) + row * 1.5
-			if row == 0 and absf(x) < 14.0:
-				top = minf(top, -0.8)
-			var color: Color = PALETTE[(column + row * 2) % PALETTE.size()]
-			_batch_building(batches, x, z, w, d, top, color, row, (column + row) % 3 == 0)
+	# Each side faces the roof. Wider outer rows fill the corners without overlapping.
+	for side in 4:
+		var facing := Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
+		var street: Dictionary[Color, Array] = {}
+		for row in 4:
+			var radius := 19.0 + row * 12.0
+			var count := floori((radius - 4.0) / 7.2)
+			for column in range(-count, count + 1):
+				var x := column * 7.2 + rng.randf_range(-0.4, 0.4)
+				var z := -radius + rng.randf_range(-0.6, 0.6)
+				var w := rng.randf_range(4.4, 6.4)
+				var d := rng.randf_range(5.0, 8.0)
+				var top := rng.randf_range(-3.0, 5.0) + row * 2.5
+				if side == 0 and row == 0 and absf(x) < 14.0:
+					top = minf(top, -0.8)
+				var color: Color = PALETTE[posmod(column + row * 2 + side, PALETTE.size())]
+				_batch_building(street, x, z, w, d, top, color, row, (column + row) % 3 == 0)
+		for color in street:
+			if not batches.has(color):
+				batches[color] = []
+			for transform_in_street in street[color]:
+				batches[color].append(facing * transform_in_street)
 	for color in batches:
 		var instances := MultiMesh.new()
 		instances.transform_format = MultiMesh.TRANSFORM_3D
@@ -337,7 +348,7 @@ func _build_city() -> void:
 		_city_colors[color] = material
 		model.material_override = material
 		city.add_child(model)
-	_box(city, Vector3(0, -18.4, -30), Vector3(170, 0.4, 120), Color("687a80"))
+	_box(city, Vector3(0, -18.2, 0), Vector3(150, 0.4, 150), Color("687a80"))
 	_box(city, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ce907b"))
 
 
