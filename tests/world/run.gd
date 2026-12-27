@@ -349,11 +349,20 @@ func _day_cycle() -> bool:
 	if not _world.has_method("set_day_seconds"):
 		return false
 	var sun := _world.get_node("Sun") as DirectionalLight3D
+	var beams := _world.find_child("LampBeams", true, false) as MultiMeshInstance3D
+	var lamps := _world.find_child("LampHoods", true, false) as MultiMeshInstance3D
+	if beams == null or lamps == null or beams.multimesh.instance_count != lamps.multimesh.instance_count:
+		return false
+	var light := beams.material_override as ShaderMaterial
+	if light.get_shader_parameter("night") > 0.01:
+		return false
 	var day := sun.light_energy
 	_world.call("set_day_seconds", 630.0)
 	var dusk := sun.light_energy
 	_world.call("set_day_seconds", 900.0)
 	var night := sun.light_energy
+	if light.get_shader_parameter("night") < 0.99:
+		return false
 	_world.call("set_day_seconds", 1140.0)
 	var dawn := sun.light_energy
 	_world.call("set_day_seconds", 1199.75)

@@ -729,6 +729,7 @@ func _build_street_lamps(street: Node3D, glow: PlaneMesh, half_block := 0.0) -> 
 			_backdrop_box(lamps, Vector3(x, HEIGHT * 0.5, side * 2.95), Vector3(0.13, HEIGHT, 0.13), POST_COLOR)
 			_backdrop_box(lamps, Vector3(x, HEIGHT, side * 2.30), Vector3(0.11, 0.11, 1.40), POST_COLOR)
 			_backdrop_box(lamps, Vector3(x, HEIGHT - 0.04, lamp_z), Vector3(0.40, 0.15, 0.26), POST_COLOR)
+			_add_street_mesh(lamps, _walk.beam_mesh, Vector3(x, HEIGHT - 1.95, lamp_z))
 			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
 
 
