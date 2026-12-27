@@ -295,7 +295,12 @@ func _build_shop_facade() -> void:
 	const FONT_SIZE := 72
 	var width := LETTER_FONT.get_string_size(SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("794e42"))
-	_letter(shop, "ЗАКРЫТО", Vector3(0, 1.56, 1.244), 54, 0.00220, INK)
+	var opening := QuadMesh.new()
+	opening.size = Vector2(1.31, 0.94)
+	var static_tv := ShaderMaterial.new()
+	static_tv.shader = preload("res://game/world/shop_static.gdshader")
+	opening.material = static_tv
+	_add_street_mesh(shop, opening, Vector3(0, 1.56, 1.076))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:

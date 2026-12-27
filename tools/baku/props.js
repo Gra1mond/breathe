@@ -83,16 +83,14 @@ export function shopFacade() {
   ring('Lower crown rim',[[2.35,1.26],[2.39,1.30]],'shopTrim');
   ring('Round sign crown',[[2.385,1.25],[2.41,1.28],[2.78,1.28],[2.805,1.25]],'shopCrown');
   ring('Upper crown rim',[[2.80,1.30],[2.84,1.26]],'shopTrim');
-  B('Silver window frame',[0,-.895,1.57],[1.42,.50,1.05],'pale',.022);
-  B('Dark closed glazing',[0,-1.145,1.57],[1.22,.035,.84],'uiInk',.006);
-  B('Silver center mullion',[0,-1.163,1.57],[.06,.04,.84],'pale',.006);
-  for (const x of [-.32,.32]) {
-    B('Closed shutter inset',[x,-1.174,1.57],[.51,.032,.73],'teal',.011);
-    for(let i=0;i<8;i++)
-      B('Pressed shutter rib',[x,-1.193,1.25+i*.092],[.50,.018,.018],'bluegray',0);
+  for(const x of [-.69,.69]) {
+    B('Enamel jamb',[x,-.905,1.57],[.11,.61,1.06],'cream',.027);
+    B('Shadow reveal',[x*.925,-1.128,1.57],[.045,.16,.94],'uiInk',.009);
+    for(const z of [1.18,1.97]) B('Screw',[x,-1.214,z],[.032,.015,.032],'shopTrim',.007);
   }
-  B('Closed plaque housing',[0,-1.198,1.56],[.535,.055,.194],'uiInk',.018);
-  B('Closed plaque face',[0,-1.229,1.56],[.498,.021,.156],'shopCrown',.009);
+  B('Transom',[0,-.96,2.065],[1.48,.53,.105],'cream',.018);
+  B('Inner lintel',[0,-1.125,2.0],[1.29,.17,.052],'uiInk',.009);
+  B('Service counter',[0,-1.18,1.11],[1.53,.39,.057],'teal',.014);
   B('Ivory window sill',[0,-1.03,1.04],[1.49,.54,.11],'cream',.022);
   B('Blank crown plaque',[0,-1.18,2.60],[1.48,.28,.24],'cream',.022);
 }

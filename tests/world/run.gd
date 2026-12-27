@@ -271,7 +271,7 @@ func _closed_shop() -> bool:
 	var target := Vector3(-6, 1.65, -2.65)
 	var hit := _ray(eye, target, 1)
 	var sign := _find_label("МАГАЗИН")
-	return not hit.is_empty() and hit.collider is StaticBody3D and sign != null \
+	return _find_label("ЗАКРЫТО") == null and not hit.is_empty() and hit.collider is StaticBody3D and sign != null \
 		and hit.collider.is_ancestor_of(sign) and hit.collider.collision_layer == 1 \
 		and not hit.collider.has_meta("interaction") \
 		and eye.distance_squared_to(hit.position) < eye.distance_squared_to(target) \
