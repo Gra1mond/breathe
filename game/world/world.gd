@@ -62,7 +62,9 @@ func _ready() -> void:
 
 
 func set_air(value: float) -> void:
-	var percent := clampf(value, 10.0, 100.0)
+	# At 60 Hz the world loses far less than one displayed hundredth per frame.
+	# Do not invalidate the sky and all facade materials until that digit changes.
+	var percent := snappedf(clampf(value, 10.0, 100.0), 0.01)
 	if _air == percent:
 		return
 	_air = percent
@@ -92,18 +94,18 @@ func _apply_air() -> void:
 	var displayed := "%.2f%%" % _air
 	if _air_readout.text != displayed:
 		_air_readout.text = displayed
-	_sun.light_color = Color("ffe3b8").lerp(Color("adc3eb"), loss)
-	_sun.light_energy = lerpf(0.88, 0.25, loss)
-	_environment.ambient_light_color = Color("e2efff").lerp(Color("aab6cf"), loss)
-	_environment.ambient_light_energy = lerpf(0.69, 0.32, loss)
-	_sky.sky_top_color = Color("489bd6").lerp(Color("535f72"), loss)
-	_sky.sky_horizon_color = Color("b3e1ef").lerp(Color("a1aab6"), loss)
+	_sun.light_color = Color("f4dfbf").lerp(Color("adc3eb"), loss)
+	_sun.light_energy = lerpf(0.59, 0.21, loss)
+	_environment.ambient_light_color = Color("d6deef").lerp(Color("aab6cf"), loss)
+	_environment.ambient_light_energy = lerpf(0.59, 0.30, loss)
+	_sky.sky_top_color = Color("5289b4").lerp(Color("535f72"), loss)
+	_sky.sky_horizon_color = Color("a4c2d1").lerp(Color("a1aab6"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
 	_environment.fog_density = lerpf(0.004, 0.017, loss)
-	_sun_art.modulate = Color.WHITE.lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
-	var cloud_tint := Color.WHITE.lerp(Color("a3acbf"), loss)
+	_sun_art.modulate = Color("e8e0d4").lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
+	var cloud_tint := Color("e0e6f0").lerp(Color("a3acbf"), loss)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
 			cloud.modulate = cloud_tint
@@ -251,6 +253,7 @@ func _build_crossing() -> Node3D:
 
 func _build_city(crossing_house: Node3D) -> void:
 	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
+	_build_backdrop_wall(backdrop)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
 	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -24.5), Vector2(1.41, 1.16), -0.20,
@@ -259,6 +262,22 @@ func _build_city(crossing_house: Node3D) -> void:
 		[Color("88c9ae"), Color("c8dfbf"), Color("63958c"), Color("88afb4")], shared)
 	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -28.0), Vector2(1.40, 1.21), 0.16,
 		[Color("f1b485"), Color("ffe0b7"), Color("c68978"), Color("d9a98d")], shared)
+
+
+func _build_backdrop_wall(parent: Node3D) -> void:
+	# A painted band of masonry at street level, not another playable barrier.
+	var wall := _group(parent, "BackdropWall", Vector3(0, 0, -49.0))
+	_backdrop_box(wall, Vector3(0, -6.5, 0), Vector3(142, 23, 1.2), Color("788698"))
+	_backdrop_box(wall, Vector3(0, 5.05, 0), Vector3(142.4, 0.70, 1.65), Color("9ba5af"))
+	_backdrop_box(wall, Vector3(0, 4.19, 0.37), Vector3(142.1, 0.34, 0.60), Color("627586"))
+	_backdrop_box(wall, Vector3(0, -0.1, 0.40), Vector3(142.1, 0.24, 0.60), Color("8995a1"))
+	for x in [-60.0, -40.0, -20.0, 0.0, 20.0, 40.0, 60.0]:
+		_backdrop_box(wall, Vector3(x, -6.5, 0.53), Vector3(0.82, 23, 0.55), Color("8e98a5"))
+
+
+func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+	var box := _box(parent, at, size, color)
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vector2, yaw: float,
@@ -270,6 +289,8 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 	house.rotation.y = yaw
 	parent.add_child(house)
 	_paint_house(house, palette, shared)
+	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[StandardMaterial3D, StandardMaterial3D]) -> void:
@@ -308,6 +329,12 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "EastPuff", CLOUD_PUFF, Vector3(105, 31, -107), 36.0).flip_h = true
 	_sky_sprite(far_clouds, "WestStreak", CLOUD_STREAK, Vector3(-125, 45, 24), 38.0).flip_h = true
 	_sky_sprite(far_clouds, "SouthStreak", CLOUD_STREAK, Vector3(51, 20, 116), 27.0)
+	_sky_sprite(far_clouds, "LowWestStreak", CLOUD_STREAK, Vector3(-85, 29, -81), 22.0)
+	_sky_sprite(far_clouds, "CenterPuff", CLOUD_PUFF, Vector3(4, 35, -109), 19.0).flip_h = true
+	_sky_sprite(far_clouds, "HighEastStreak", CLOUD_STREAK, Vector3(71, 76, -120), 26.0)
+	_sky_sprite(far_clouds, "FarWestPuff", CLOUD_PUFF, Vector3(-106, 54, -111), 33.0)
+	_sky_sprite(near_clouds, "NorthwestStreak", CLOUD_STREAK, Vector3(-86, 24, 45), 24.0)
+	_sky_sprite(near_clouds, "SoutheastPuff", CLOUD_PUFF, Vector3(90, 29, 38), 29.0)
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
@@ -329,8 +356,8 @@ func _build_light() -> void:
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_SKY
 	_environment.sky = Sky.new()
-	_environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	_environment.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	_sky = ProceduralSkyMaterial.new()
 	_sky.sun_angle_max = 0.0
 	_sky.sky_curve = 0.38
@@ -348,7 +375,8 @@ func _build_light() -> void:
 	_sun.shadow_opacity = 0.82
 	_sun.shadow_blur = 1.4
 	_sun.light_angular_distance = 1.6
-	_sun.directional_shadow_max_distance = 48.0
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 24.0
 	add_child(_sun)
 
 
