@@ -39,7 +39,7 @@ void fragment() {
 		for (int i = 0; i < 15; i++) {
 			float dir = i < 8 ? 1.0 : -1.0;
 			float along = (p.x - cars[i]) * dir;
-			float side = abs(abs(p.y - dir * 1.35) - 0.52);
+			float side = abs(abs(p.y - dir * 1.35) - 0.61);
 			beams = max(beams, smoothstep(0.9, 1.35, along) * (1.0 - smoothstep(1.3, 5.8, along))
 				* (1.0 - smoothstep(0.04, max(0.1, 0.23 * along), side)));
 			tail = max(tail, 1.0 - smoothstep(0.0, 1.0, length(vec2(along + 1.25, side * 2.8))));

@@ -1,6 +1,6 @@
 extends Node3D
 
-const CAR := preload("res://game/models/cartoon_car.glb")
+const CAR := preload("res://game/models/city_coupe.glb")
 const GLOW := preload("res://game/world/street_glow.gdshader")
 const SPEED := 7.0
 const END_X := 48.0
@@ -9,9 +9,9 @@ const LANE_OFFSET := 1.35
 const FORWARD_COUNT := 8
 const REVERSE_COUNT := 7
 const REVERSE_PHASE := 3.2
-const HEADLIGHT_X := 1.08
-const HEADLIGHT_Y := 0.92
-const HEADLIGHT_Z := 0.52
+const HEADLIGHT_X := 1.015
+const HEADLIGHT_Y := 0.78
+const HEADLIGHT_Z := 0.61
 const TRANSFORM_STRIDE := 12
 
 const JUNCTION := 14.0
@@ -38,7 +38,7 @@ func _ready() -> void:
 	_multimesh = _add_batch("Cars", _car_mesh,
 		AABB(Vector3(-49.2, -0.01, -2.3), Vector3(98.4, 2.4, 4.6)))
 	_headlights = _add_batch("Headlights", _headlight_mesh,
-		AABB(Vector3(-49.6, 0.90, -2.3), Vector3(99.2, 0.05, 4.6)))
+		AABB(Vector3(-49.6, 0.76, -2.3), Vector3(99.2, 0.05, 4.6)))
 	_positions.resize(_multimesh.instance_count)
 	_transforms.resize(_multimesh.instance_count * TRANSFORM_STRIDE)
 	# Three rows of four floats: basis on the diagonal and translation in the last column.
@@ -130,10 +130,9 @@ static func _load_car_meshes() -> void:
 	_car_mesh = model.mesh.duplicate()
 	for i in _car_mesh.get_surface_count():
 		var material := _car_mesh.surface_get_material(i) as StandardMaterial3D
-		if material and material.resource_name in ["Canvas ivory", "Dusty coral coach paint"]:
+		if material and material.resource_name == "Coach paint":
 			var enamel := ShaderMaterial.new()
 			enamel.shader = preload("res://game/world/enamel.gdshader")
-			enamel.set_shader_parameter("roof", material.resource_name == "Canvas ivory")
 			_car_mesh.surface_set_material(i, enamel)
 		elif material:
 			var paint := material.duplicate() as StandardMaterial3D
