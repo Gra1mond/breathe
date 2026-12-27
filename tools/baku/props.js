@@ -291,13 +291,21 @@ export function skyline() {
 }
 
 export function ledTv() {
-  B('Rolled graphite housing',[0,.035,0],[1.60,.14,.96],'uiInk',.045,0,0,3);
-  B('Blue grey bezel',[0,-.033,0],[1.557,.048,.908],'bluegray',.020,0,0,3);
-  B('Recessed display glass',[0,-.049,.011],[1.491,.030,.838],'screen',.012,0,0,3);
-  B('Lower enamel lip',[0,-.056,-.432],[1.47,.025,.052],'uiInk',.012);
-  B('Stand socket',[0,.06,-.447],[.35,.17,.095],'uiInk',.020);
-  for(const x of [.627,.676]) B('Status lamp',[x,-.072,-.423],[.025,.009,.014],'mint',.004);
-  for(const x of [-.61,.61]) B('Rear inset',[x,.106,-.08],[.14,.017,.32],'teal',.007);
+  B('Rounded tube housing',[0,.115,0],[1.65,.53,1.015],'teal',.106,0,0,4);
+  B('Rear cover',[0,.397,0],[1.24,.19,.75],'uiInk',.073,0,0,3);
+  B('Ivory bezel',[0,-.139,0],[1.635,.147,.986],'cream',.07,0,0,4);
+  B('Rubber gasket',[-.049,-.197,.02],[1.432,.09,.826],'uiInk',.044,0,0,4);
+  B('Phosphor glass',[-.049,-.231,.02],[1.37,.056,.754],'screen',.026,0,0,3);
+  for(let i=0;i<7;i++) {
+    B('Speaker vent',[.729,-.215,.32-.037*i],[.091,.013,.014],'uiInk',.004);
+    B('Cooling slots',[0,.499,.235-.066*i],[.94,.014,.026],'teal',.005);
+  }
+  for(const z of [-.072,-.225]){
+    cylinder('Dial',[.726,-.234,z],.058,.061,'uiInk',true,16);
+    B('Tick',[.726,-.268,z],[.013,.012,.075],'cream',.004);
+  }
+  B('Power LED',[.729,-.224,-.343],[.05,.02,.025],'coral',.007);
+  B('Swivel neck',[0,.06,-.48],[.38,.26,.115],'uiInk',.032);
 }
 
 export function cartoonCar() {

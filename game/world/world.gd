@@ -53,7 +53,7 @@ const EDGE := Color("94a5ae")
 const ROAD_COLOR := Color("666d77")
 const STREET_LAMP_COLOR := Color("ffc778")
 const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
-const TV_FACE_Z := 0.075
+const TV_FACE_Z := 0.315
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _cube := BoxMesh.new()
@@ -319,23 +319,23 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 func _build_air_board() -> void:
 	var board := _body(self, "AirBoard", Vector3(0.85, 0, -3.23))
 	var screen := _add_standing_tv(board, 1.73, 1.0)
-	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(0, 0.22, TV_FACE_Z), 56, 0.0027, CREAM)
-	_air_readout = _letter(screen, "100.00%", Vector3(0, -0.10, TV_FACE_Z), 96, 0.00315, MINT)
+	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(-0.049, 0.208, TV_FACE_Z), 56, 0.0027, CREAM)
+	_air_readout = _letter(screen, "100.00%", Vector3(-0.049, -0.091, TV_FACE_Z), 96, 0.00315, MINT)
 
 
 func _build_bridge_panel() -> void:
 	var panel := _body(self, "BridgePanel", Vector3(5.35, 0, -4.12), "bridge")
 	panel.rotation.y = -0.22
 	var screen := _add_standing_tv(panel, 1.49, 0.82)
-	_letter(screen, "МОСТ", Vector3(0, 0.15, TV_FACE_Z), 88, 0.00335, CREAM)
+	_letter(screen, "МОСТ", Vector3(-0.049, 0.168, TV_FACE_Z), 88, 0.00335, CREAM)
 	const STATUS_SIZE := 56
 	var open_width := LETTER_FONT.get_string_size(BRIDGE_OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE).x
-	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(0, -0.17, TV_FACE_Z), STATUS_SIZE,
-		minf(0.00265, 1.43 / open_width), Color("e0b9a5"))
+	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(-0.049, -0.137, TV_FACE_Z), STATUS_SIZE,
+		minf(0.00265, 1.25 / open_width), Color("e0b9a5"))
 
 
 func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> Node3D:
-	_shape(body, Vector3(0, height, -0.012), Vector3(1.6, 0.96, 0.135) * width_scale)
+	_shape(body, Vector3(0, height, -0.08), Vector3(1.65, 1.015, 0.69) * width_scale)
 	var pedestal_height := height - 0.41 * width_scale
 	_shape(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.24, pedestal_height, 0.24))
 	var pedestal := SCREEN_PEDESTAL.instantiate() as Node3D
@@ -345,6 +345,15 @@ func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> 
 	var screen := _group(body, "Screen", Vector3(0, height, 0))
 	screen.scale = Vector3.ONE * width_scale
 	screen.add_child(LED_TV.instantiate())
+	var glass := PlaneMesh.new()
+	glass.orientation = PlaneMesh.FACE_Z
+	glass.subdivide_width = 28
+	glass.subdivide_depth = 16
+	glass.size = Vector2(1.345, 0.739)
+	var phosphor := ShaderMaterial.new()
+	phosphor.shader = preload("res://game/world/phosphor.gdshader")
+	glass.material = phosphor
+	_add_street_mesh(screen, glass, Vector3(-0.049, 0.02, 0.26))
 	return screen
 
 
@@ -737,7 +746,12 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	label.pixel_size = pixel
 	label.modulate = color
 	label.outline_size = 0
-	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if parent.name == "Screen":
+		label.outline_size = 4
+		label.outline_modulate = Color(0.18, 0.98, 0.8, 0.19)
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	else:
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.position = at
 	parent.add_child(label)
 	return label
