@@ -11,6 +11,8 @@ const CLOUD_PUFF := preload("res://game/world/cloud_puff.svg")
 const CLOUD_STREAK := preload("res://game/world/cloud_streak.svg")
 const SUN_ART := preload("res://game/world/cartoon_sun.svg")
 const LETTER_FONT := preload("res://game/ui/fonts/semibold.tres")
+const STREET_LIGHT := preload("res://game/world/street_light.gdshader")
+const STREET_GLOW := preload("res://game/world/street_glow.gdshader")
 const BRIDGE_OPEN_TEXT := "ПРОХОД ОТКРЫТ"
 
 const ROOF_EDGE := -4.8
@@ -20,14 +22,15 @@ const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
 const STREET_Y := -18.0
-const STREET_Z := -18.5
+const STREET_ZS := [-41.5, -18.5, 14.5]
+const STREET_HALF_LENGTH := 51.0
 const ROAD_SURFACE := STREET_Y + 0.03
 const ROAD_HALF_WIDTH := 2.7
 const PORTAL_HALF_WIDTH := 3.2
 const PORTAL_CEILING := ROAD_SURFACE + 3.4
 const CITY_WALL_X := 34.0
 const WALL_THICKNESS := 1.2
-const WALL_TOP := -3.0
+const WALL_TOP := 12.0
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
@@ -37,6 +40,9 @@ const CREAM := Color("f4e9d4")
 const MINT := Color("b1ded0")
 const CORAL := Color("c48f86")
 const EDGE := Color("94a5ae")
+const ROAD_COLOR := Color("666d77")
+const STREET_LAMP_COLOR := Color("ffc778")
+const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
 const TV_FACE_Z := 0.025
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
@@ -58,6 +64,7 @@ var _sun_art: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
+var _street_lights: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
@@ -126,6 +133,8 @@ func _apply_air() -> void:
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
 	_environment.fog_density = lerpf(0.004, 0.017, loss)
+	for lights in _street_lights:
+		lights.set_shader_parameter(&"dimming", loss)
 	_sun_art.modulate = Color("dfd9cc").lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
 	var cloud_tint := Color("dce3ec").lerp(Color("a3acbf"), loss)
 	for layer in _cloud_layers:
@@ -273,7 +282,15 @@ func _build_crossing() -> Node3D:
 func _build_city(crossing_house: Node3D) -> void:
 	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
 	_build_perimeter(backdrop)
-	_build_street(backdrop)
+	var streets := _group(backdrop, "Streets", Vector3.ZERO)
+	var lamp_glow := PlaneMesh.new()
+	lamp_glow.size = Vector2(1.8, 1.8)
+	var glow_material := ShaderMaterial.new()
+	glow_material.shader = STREET_GLOW
+	glow_material.set_shader_parameter(&"tint", STREET_LAMP_COLOR)
+	lamp_glow.material = glow_material
+	for index in STREET_ZS.size():
+		_build_street(streets, index, STREET_ZS[index], lamp_glow)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
 	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,
@@ -298,65 +315,89 @@ func _build_perimeter(parent: Node3D) -> void:
 	var horizontal_span := 2.0 * CITY_WALL_X
 	var center_z := (NORTH_Z + SOUTH_Z) * 0.5
 	var vertical_span := SOUTH_Z - NORTH_Z
-	var opening_north := STREET_Z - PORTAL_HALF_WIDTH
-	var opening_south := STREET_Z + PORTAL_HALF_WIDTH
 	for side in [-1, 1]:
 		var end := _group(perimeter, "North" if side < 0 else "South", Vector3(0, 0, NORTH_Z if side < 0 else SOUTH_Z))
 		_backdrop_box(end, Vector3(0, wall_y, 0), Vector3(horizontal_span + WALL_THICKNESS, wall_height, WALL_THICKNESS), BODY)
 		_backdrop_box(end, Vector3(0, WALL_TOP + 0.19, 0), Vector3(horizontal_span + CAP_WIDTH, 0.38, CAP_WIDTH), CAP)
-		_backdrop_box(end, Vector3(0, -3.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
+		_backdrop_box(end, Vector3(0, WALL_TOP - 0.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
 		var flank := _group(perimeter, "West" if side < 0 else "East", Vector3(side * CITY_WALL_X, 0, 0))
-		# Butt the side walls against the end walls, and leave the street open below the lintel.
-		var inner_north := NORTH_Z + WALL_THICKNESS * 0.5
+		# Butt the side walls against the end walls, leaving each street open below its lintel.
+		var segment_start := NORTH_Z + WALL_THICKNESS * 0.5
 		var inner_south := SOUTH_Z - WALL_THICKNESS * 0.5
-		_backdrop_box(flank, Vector3(0, wall_y, (inner_north + opening_north) * 0.5),
-			Vector3(WALL_THICKNESS, wall_height, opening_north - inner_north), BODY)
-		_backdrop_box(flank, Vector3(0, wall_y, (opening_south + inner_south) * 0.5),
-			Vector3(WALL_THICKNESS, wall_height, inner_south - opening_south), BODY)
-		_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, STREET_Z),
-			Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
+		for street_z: float in STREET_ZS:
+			var opening_north := street_z - PORTAL_HALF_WIDTH
+			_backdrop_box(flank, Vector3(0, wall_y, (segment_start + opening_north) * 0.5),
+				Vector3(WALL_THICKNESS, wall_height, opening_north - segment_start), BODY)
+			_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, street_z),
+				Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
+			segment_start = street_z + PORTAL_HALF_WIDTH
+		_backdrop_box(flank, Vector3(0, wall_y, (segment_start + inner_south) * 0.5),
+			Vector3(WALL_THICKNESS, wall_height, inner_south - segment_start), BODY)
 		_backdrop_box(flank, Vector3(0, WALL_TOP + 0.19, center_z), Vector3(CAP_WIDTH, 0.38, vertical_span - CAP_WIDTH), CAP)
-		_backdrop_box(flank, Vector3(0, -3.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
+		_backdrop_box(flank, Vector3(0, WALL_TOP - 0.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
 
 
-func _build_street(parent: Node3D) -> void:
-	const HALF_LENGTH := 42.0
-	const WALK_WIDTH := 0.48
+func _build_street(parent: Node3D, street_index: int, street_z: float, lamp_glow: PlaneMesh) -> void:
 	const TUNNEL_EDGE := 0.38
 	const TUNNEL_COLOR := Color("596773")
-	var street := _group(parent, "Street", Vector3.ZERO)
-	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, STREET_Z),
-		Vector3(HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), Color("666d77"))
+	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
+	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, 0),
+		Vector3(STREET_HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), ROAD_COLOR)
+	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
+	var length := STREET_HALF_LENGTH - portal_edge
+	var clearance := PORTAL_CEILING - STREET_Y
 	for side in [-1, 1]:
-		_backdrop_box(street, Vector3(0, STREET_Y + 0.08, STREET_Z + side * (ROAD_HALF_WIDTH + WALK_WIDTH * 0.5)),
-			Vector3(HALF_LENGTH * 2.0, 0.16, WALK_WIDTH), Color("aca49b"))
-		var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
 		var tunnel := _group(street, "WestTunnel" if side < 0 else "EastTunnel",
-			Vector3(side * (HALF_LENGTH + portal_edge) * 0.5, STREET_Y, STREET_Z))
-		var length := HALF_LENGTH - portal_edge
-		var clearance := PORTAL_CEILING - STREET_Y
+			Vector3(side * (STREET_HALF_LENGTH + portal_edge) * 0.5, STREET_Y, 0))
 		for edge in [-1, 1]:
 			_backdrop_box(tunnel, Vector3(0, clearance * 0.5, edge * (PORTAL_HALF_WIDTH + TUNNEL_EDGE * 0.5)),
 				Vector3(length, clearance, TUNNEL_EDGE), TUNNEL_COLOR)
 		_backdrop_box(tunnel, Vector3(0, clearance + TUNNEL_EDGE * 0.5, 0),
 			Vector3(length, TUNNEL_EDGE, 2.0 * (PORTAL_HALF_WIDTH + TUNNEL_EDGE)), TUNNEL_COLOR)
-	var marks := MultiMeshInstance3D.new()
-	marks.name = "CenterLine"
-	marks.material_override = _material(Color("c9c0a6"))
-	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	marks.multimesh = MultiMesh.new()
-	marks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	marks.multimesh.mesh = _cube
-	marks.multimesh.instance_count = 13
-	var dash := Basis.from_scale(Vector3(1.8, 0.006, 0.12))
-	for i in marks.multimesh.instance_count:
-		marks.multimesh.set_instance_transform(i, Transform3D(dash, Vector3(-30.0 + 5.0 * i, ROAD_SURFACE + 0.003, STREET_Z)))
-	street.add_child(marks)
+		_backdrop_box(tunnel, Vector3(side * (length - TUNNEL_EDGE) * 0.5, clearance * 0.5, 0),
+			Vector3(TUNNEL_EDGE, clearance, 2.0 * PORTAL_HALF_WIDTH), TUNNEL_COLOR)
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(2.0 * STREET_HALF_LENGTH, 2.0 * ROAD_HALF_WIDTH)
+	var lights := ShaderMaterial.new()
+	lights.shader = STREET_LIGHT
+	lights.set_shader_parameter(&"lamp_color", STREET_LAMP_COLOR)
+	lights.set_shader_parameter(&"lamp_layout", STREET_LAMP_LAYOUT)
+	surface.material = lights
+	_street_lights.append(lights)
+	var lit_road := _group(street, "RoadLighting", Vector3(0, ROAD_SURFACE + 0.015, 0))
+	_add_street_mesh(lit_road, surface, Vector3.ZERO)
+	_build_street_lamps(street, lamp_glow)
 	var traffic := Node3D.new()
 	traffic.name = "Traffic"
-	traffic.position = Vector3(0, ROAD_SURFACE, STREET_Z)
+	traffic.position = Vector3(0, ROAD_SURFACE, 0)
 	traffic.set_script(preload("res://game/world/street_traffic.gd"))
+	traffic.set(&"phase_offset", float(street_index) * 5.3)
+	traffic.set(&"road_lighting", lights)
 	street.add_child(traffic)
+
+
+func _build_street_lamps(street: Node3D, glow: PlaneMesh) -> void:
+	const POST_COLOR := Color("596773")
+	const HEIGHT := 3.8
+	var lamps := _group(street, "Lamps", Vector3(0, ROAD_SURFACE, 0))
+	# Alternate sides so the light pools leave gaps without making either lane dark end to end.
+	for side: float in [-1.0, 1.0]:
+		var reach := STREET_LAMP_LAYOUT.x - (0.0 if side > 0.0 else STREET_LAMP_LAYOUT.y * 0.5)
+		var lamp_z := side * STREET_LAMP_LAYOUT.z
+		for i in roundi(2.0 * reach / STREET_LAMP_LAYOUT.y) + 1:
+			var x := -reach + STREET_LAMP_LAYOUT.y * i
+			_backdrop_box(lamps, Vector3(x, HEIGHT * 0.5, side * 2.95), Vector3(0.13, HEIGHT, 0.13), POST_COLOR)
+			_backdrop_box(lamps, Vector3(x, HEIGHT, side * 2.30), Vector3(0.11, 0.11, 1.40), POST_COLOR)
+			_backdrop_box(lamps, Vector3(x, HEIGHT - 0.04, lamp_z), Vector3(0.40, 0.15, 0.26), POST_COLOR)
+			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
+
+
+func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> void:
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	model.position = at
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(model)
 
 
 func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
@@ -454,6 +495,8 @@ func _build_light() -> void:
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.fog_enabled = true
+	_environment.fog_height = -8.0
+	_environment.fog_height_density = 0.75
 	_environment.fog_sky_affect = 0.0
 	node.environment = _environment
 	add_child(node)
