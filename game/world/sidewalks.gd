@@ -41,6 +41,8 @@ class Batch:
 var _paint := ShaderMaterial.new()
 var _glass := ShaderMaterial.new()
 var _people_paint := ShaderMaterial.new()
+var beam_mesh := QuadMesh.new()
+var _beam := ShaderMaterial.new()
 var _glow := ShaderMaterial.new()
 var _box := BoxMesh.new()
 var _pipe := CylinderMesh.new()
@@ -53,6 +55,12 @@ var _batches: Dictionary[StringName, Batch] = {}
 var _walkers: Array[Walker] = []
 var _crowd: MultiMesh
 var _poses := PackedFloat32Array()
+
+
+func _init() -> void:
+	_beam.shader = preload("res://game/world/lamp_beam.gdshader")
+	beam_mesh.size = Vector2(3.1, 3.66)
+	beam_mesh.material = _beam
 
 
 func build(streets: Node3D, surface: float) -> void:
@@ -103,6 +111,7 @@ func set_lighting(night: float, air_loss: float, fog_color := Color("cbd4df")) -
 	for material in [_paint, _glass, _people_paint]:
 		material.set_shader_parameter("night", night)
 		material.set_shader_parameter("air_loss", air_loss)
+	_beam.set_shader_parameter("night", night)
 	_glow.set_shader_parameter("tint", GLASS * lerpf(0.28, 0.78, night))
 
 
@@ -202,6 +211,8 @@ func _build_lamps(street_z: float, side: float) -> void:
 		_shape(&"LampCaps", _shoe, head + Vector3.UP * 0.065, Vector3(0.33, 0.09, 0.54), COLLAR)
 		_shape(&"LampGlass", _shoe, head + Vector3.UP * 0.107, Vector3(0.11, 0.027, 0.28), GLASS,
 			Basis.IDENTITY, _glass)
+		_shape(&"LampBeams", beam_mesh, head - Vector3.UP * 1.95, Vector3.ONE, Color.WHITE,
+			Basis.IDENTITY, _beam)
 		_shape(&"LampHalos", _halo, head + Vector3.UP * 0.136, Vector3.ONE, Color.WHITE,
 			Basis.IDENTITY, _glow)
 

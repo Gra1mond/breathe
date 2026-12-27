@@ -141,15 +141,29 @@ func open_bridge() -> void:
 func _finish_crossing() -> void:
 	_gate.hide()
 	_gate.collision_layer = 0
+	_gate.get_node("JumpGuard").collision_layer = 0
 	_bridge_floor.collision_layer = 1
 	_bridge_readout.text = BRIDGE_OPEN_TEXT
 	_bridge_readout.modulate = MINT
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.physical_keycode == KEY_N:
-		set_day_seconds(0.0 if _night >= 0.5 else 900.0)
+	if event.pressed and not event.echo and event.physical_keycode in [KEY_N, KEY_T]:
+		# Match progress along the arc, including the unequal twilight intervals.
+		if _seconds < 540.0:
+			set_day_seconds(remap(_seconds, 0.0, 540.0, 720.0, 1080.0))
+		elif _seconds < 720.0:
+			set_day_seconds(remap(_seconds, 540.0, 720.0, 1080.0, DAY_LENGTH))
+		elif _seconds < 1080.0:
+			set_day_seconds(remap(_seconds, 720.0, 1080.0, 0.0, 540.0))
+		else:
+			set_day_seconds(remap(_seconds, 1080.0, DAY_LENGTH, 540.0, 720.0))
 		get_viewport().set_input_as_handled()
+
+
+func _sky_arc(progress: float) -> Vector3:
+	var angle := (progress - 0.5) * 2.1
+	return Vector3(0.85 * sin(angle), 0.81 * cos(angle), -1.0).normalized() * 110.0
 
 
 func set_day_seconds(seconds: float) -> void:
@@ -157,13 +171,23 @@ func set_day_seconds(seconds: float) -> void:
 	_seconds = fposmod(seconds, DAY_LENGTH)
 	_night = smoothstep(540.0, 720.0, _seconds) - smoothstep(1080.0, DAY_LENGTH, _seconds)
 	_twilight = 4.0 * _night * (1.0 - _night)
-	var orbit := TAU * (_seconds + 45.0) / DAY_LENGTH
-	var direction := Vector3(0.74 * cos(orbit), 0.32 + 0.86 * sin(orbit), -1.0)
-	var phase := (_seconds - 900.0) * TAU / DAY_LENGTH
-	_moon.position = Vector3(sin(phase) - 0.25, 0.16 + 0.32*cos(phase), -1.0).normalized() * 110.0
+	var sun_phase := _seconds / 540.0
+	var moon_phase := (_seconds - 720.0) / 360.0
+	# At dusk the sun descends on the right while the moon rises on the left.
+	if _seconds >= 1080.0:
+		var dawn := inverse_lerp(1080.0, DAY_LENGTH, _seconds)
+		sun_phase = (dawn - 1.0) * 0.32
+		moon_phase = 1.0 + dawn * 0.32
+	elif _seconds >= 540.0 and _seconds < 720.0:
+		var dusk := inverse_lerp(540.0, 720.0, _seconds)
+		sun_phase = 1.0 + dusk * 0.32
+		moon_phase = (dusk - 1.0) * 0.32
+	_sun_art.position = _sky_arc(sun_phase)
+	_moon.position = _sky_arc(moon_phase)
+	_sun_art.visible = _night < 1.0
 	_moon.visible = _night > 0.0
 	_moon.modulate.a = _night
-	_sun_art.position = direction.normalized() * 105.0
+	var direction := _sun_art.position.lerp(_moon.position, _night).normalized()
 	direction.y = maxf(direction.y, 0.18)
 	_sun.basis = Basis.looking_at(-direction)
 	_apply_sun_energy()
@@ -278,6 +302,7 @@ func _build_roof() -> void:
 		chevron.rotation.y = -side * 0.48
 	_gate = _body(roof, "Gate", Vector3(BRIDGE_X, 0, ROOF_EDGE + 0.1))
 	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.22))
+	_jump_guard(_gate, BRIDGE_WIDTH)
 	_gate_art = _group(_gate, "GateArt", Vector3.ZERO)
 	_box(_gate_art, Vector3(0, 0.53, 0), Vector3(BRIDGE_WIDTH, 0.42, 0.14), INK)
 	_box(_gate_art, Vector3(0, 0.76, 0), Vector3(BRIDGE_WIDTH, 0.075, 0.19), CORAL)
@@ -729,6 +754,7 @@ func _build_street_lamps(street: Node3D, glow: PlaneMesh, half_block := 0.0) -> 
 			_backdrop_box(lamps, Vector3(x, HEIGHT * 0.5, side * 2.95), Vector3(0.13, HEIGHT, 0.13), POST_COLOR)
 			_backdrop_box(lamps, Vector3(x, HEIGHT, side * 2.30), Vector3(0.11, 0.11, 1.40), POST_COLOR)
 			_backdrop_box(lamps, Vector3(x, HEIGHT - 0.04, lamp_z), Vector3(0.40, 0.15, 0.26), POST_COLOR)
+			_add_street_mesh(lamps, _walk.beam_mesh, Vector3(x, HEIGHT - 1.95, lamp_z))
 			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
 
 
@@ -964,12 +990,36 @@ func _build_stack() -> void:
 		collar.top_radius = 0.62 - level * 0.003
 		collar.bottom_radius = collar.top_radius
 		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK).material_override = metal
+	# Follow the taper to the same fade-out height as the shaft.
+	const TOP := 61.0
+	const BASE := 0.3
+	const PITCH := 0.31
+	const TAPER := 0.17 / 65.0
 	var upright := BoxMesh.new()
-	upright.subdivide_height = 64
+	upright.subdivide_height = 320
+	var middle := (TOP + BASE) * 0.5
 	for x: float in [-0.185,0.185]:
-		_mesh(stack, upright, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE).material_override = chrome
-	for i in 32:
-		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE).material_override = chrome
+		var rail := _mesh(stack, upright, Vector3(x, middle, 0.63 - middle*TAPER),
+			Vector3(0.037, TOP - BASE, 0.039), EDGE)
+		rail.name = "LadderLeft" if x < 0 else "LadderRight"
+		rail.rotation.x = -atan(TAPER)
+		rail.material_override = chrome
+		rail.extra_cull_margin = 0.5
+	var steps := MultiMesh.new()
+	steps.transform_format = MultiMesh.TRANSFORM_3D
+	var rung := BoxMesh.new()
+	rung.size = Vector3(0.41, 0.032, 0.036)
+	steps.mesh = rung
+	steps.instance_count = floori((TOP - 0.65) / PITCH) + 1
+	for i in steps.instance_count:
+		var y := 0.65 + PITCH*i
+		steps.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, y, 0.636 - y*TAPER)))
+	var ladder := MultiMeshInstance3D.new()
+	ladder.name = "LadderRungs"
+	ladder.multimesh = steps
+	ladder.material_override = chrome
+	ladder.extra_cull_margin = 0.5
+	stack.add_child(ladder)
 
 
 func _build_vents() -> void:
@@ -1010,10 +1060,18 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	return label
 
 
+func _jump_guard(body: StaticBody3D, length: float) -> void:
+	# Player only. Keep the interaction ray clear above the handrail.
+	var guard := _body(body, "JumpGuard", Vector3.ZERO)
+	guard.collision_layer = 8
+	_shape(guard, Vector3(0, 3.0, 0), Vector3(length, 4.0, 0.22))
+
+
 func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> StaticBody3D:
 	var body := _body(parent, "Guardrail", at)
 	if sideways:
 		body.rotation.y = PI * 0.5
+	_jump_guard(body, length)
 	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.22))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
 	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)

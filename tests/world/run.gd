@@ -213,6 +213,8 @@ func _bridge() -> bool:
 	var gap := Vector3(4.2, 0.05, -6.6)
 	if _walk_clear(start, finish) or _has_floor(gap) or not _has_floor(finish):
 		return false
+	if _walk_clear(start + Vector3.UP*1.5, finish + Vector3.UP*1.5):
+		return false
 	if not _world.has_method("open_bridge"):
 		return false
 	_world.call("open_bridge")
@@ -327,7 +329,7 @@ func _walk_clear(from: Vector3, to: Vector3) -> bool:
 	cast.shape = capsule
 	cast.transform.origin = from + Vector3.UP * 0.85
 	cast.motion = to - from
-	cast.collision_mask = 3
+	cast.collision_mask = 11
 	return is_equal_approx(_space.cast_motion(cast)[0], 1.0)
 
 
@@ -349,11 +351,20 @@ func _day_cycle() -> bool:
 	if not _world.has_method("set_day_seconds"):
 		return false
 	var sun := _world.get_node("Sun") as DirectionalLight3D
+	var beams := _world.find_child("LampBeams", true, false) as MultiMeshInstance3D
+	var lamps := _world.find_child("LampHoods", true, false) as MultiMeshInstance3D
+	if beams == null or lamps == null or beams.multimesh.instance_count != lamps.multimesh.instance_count:
+		return false
+	var light := beams.material_override as ShaderMaterial
+	if light.get_shader_parameter("night") > 0.01:
+		return false
 	var day := sun.light_energy
 	_world.call("set_day_seconds", 630.0)
 	var dusk := sun.light_energy
 	_world.call("set_day_seconds", 900.0)
 	var night := sun.light_energy
+	if light.get_shader_parameter("night") < 0.99:
+		return false
 	_world.call("set_day_seconds", 1140.0)
 	var dawn := sun.light_energy
 	_world.call("set_day_seconds", 1199.75)

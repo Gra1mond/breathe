@@ -6,7 +6,7 @@ var main
 
 
 func _initialize() -> void:
-	create_timer(15.0).timeout.connect(func():
+	create_timer(20.0).timeout.connect(func():
 		push_error("Сценарий не завершился")
 		quit(1))
 	_run.call_deferred()
@@ -60,13 +60,23 @@ func _run() -> void:
 	main = Main.instantiate()
 	root.add_child(main)
 	await _ticks(5)
+	var sun := main.world.get_node("SkyIllustrations/CartoonSun") as Sprite3D
+	var morning := sun.position
+	main.world.set_day_seconds(180.0)
+	var daytime := sun.position
+	_check(daytime.distance_to(morning) > 10, "Солнце проходит по небу")
 	_key(KEY_N, true)
 	_key(KEY_N, false)
 	var moon := main.world.get_node_or_null("SkyIllustrations/Moon") as Sprite3D
 	_check(moon != null and moon.visible and moon.modulate.a > 0.9, "N включает ночь с луной")
-	_key(KEY_N, true)
-	_key(KEY_N, false)
-	_check(moon != null and not moon.visible, "Повторное N возвращает день")
+	_check(moon.position.is_equal_approx(daytime), "Луна занимает место солнца")
+	main.world.set_day_seconds(990.0)
+	var late := moon.position
+	_check(late.distance_to(daytime) > 10, "Луна движется ночью")
+	_key(KEY_T, true)
+	_key(KEY_T, false)
+	_check(sun.position.is_equal_approx(late), "T возвращает солнце в точку луны")
+	_check(moon != null and not moon.visible, "T возвращает день")
 	var camera := main.player.get_node("Camera") as Camera3D
 	for start: Vector3 in [Vector3(3,0.02,4), Vector3(6,0.02,2), Vector3(-6,0.02,2), Vector3(4.2,0.02,-3)]:
 		var action := "move_back"
@@ -76,9 +86,17 @@ func _run() -> void:
 			action = "move_forward"
 		main.player.position = start
 		camera.rotation = Vector3.ZERO
+		await _ticks(4)
+		_key(KEY_SPACE, true)
 		Input.action_press("sprint")
 		Input.action_press(action)
-		await _ticks(36)
+		await _ticks(15)
+		_check(main.player.position.y > 0.45, "Пробел поднимает игрока")
+		_key(KEY_SPACE, false)
+		_key(KEY_SPACE, true)
+		await _ticks(38)
+		_key(KEY_SPACE, false)
+		_check(main.player.is_on_floor() and main.player.position.y < 0.04, "Прыжок заканчивается на крыше")
 		Input.action_release(action)
 		Input.action_release("sprint")
 		var pos: Vector3 = main.player.position
@@ -119,6 +137,10 @@ func _run() -> void:
 	await _ticks(2)
 	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
 	var stack := main.world.get_node("AirStack") as Node3D
+	var ladder := stack.get_node_or_null("LadderRungs") as MultiMeshInstance3D
+	var rail := stack.get_node_or_null("LadderLeft") as MeshInstance3D
+	_check(rail != null and rail.position.y + rail.scale.y * 0.5 >= 28.0 \
+		and ladder != null and ladder.multimesh.instance_count >= 90, "Лестница доходит до облаков")
 	_check(not stack.has_node("AirPulse"), "До продажи труба не активна")
 	var air_before: float = main.state.air_percent
 	_check(is_equal_approx(air_before, 99.99), "Воздух убывает при сборе")
