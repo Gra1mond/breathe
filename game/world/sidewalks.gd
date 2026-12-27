@@ -46,6 +46,8 @@ var _box := BoxMesh.new()
 var _pipe := CylinderMesh.new()
 var _shoe := CylinderMesh.new()
 var _halo := PlaneMesh.new()
+var _shade := PlaneMesh.new()
+var _shadow := ShaderMaterial.new()
 var _crown := SphereMesh.new()
 var _batches: Dictionary[StringName, Batch] = {}
 var _walkers: Array[Walker] = []
@@ -61,7 +63,9 @@ func build(streets: Node3D, surface: float) -> void:
 	_glass.shader = SURFACE_SHADER
 	_glass.set_shader_parameter("lamp_glass", true)
 	_people_paint.shader = WALKER_SHADER
-	_people_paint.render_priority = 4
+	_people_paint.render_priority = 1
+	_shadow.shader = preload("res://game/world/tree_contact.gdshader")
+	_shade.size = Vector2.ONE
 	_glow.shader = LAMP_GLOW
 	_halo.size = Vector2(1.05, 0.86)
 	set_lighting(0.0, 0.0)
@@ -149,8 +153,10 @@ func _add_trees(span: Vector2, street_z: float, side: float, rng: RandomNumberGe
 			Vector3(1.05, 0.052, 0.60), CURB.darkened(0.17))
 		_shape(&"TreePits", _box, at + Vector3(0.0, 0.06, side * 0.03),
 			Vector3(0.91, 0.02, 0.49), SOIL)
+		_shape(&"TreeShadows", _shade, at + Vector3(0.16,0.082,-0.05),
+			Vector3(3.1*size,1.0,2.4*size), Color.WHITE, Basis.IDENTITY, _shadow)
 		var trunk_tip := at + Vector3(lean, height + 0.65, 0.10)
-		_tube(&"TreeTrunks", at, trunk_tip, 0.15 * size, BARK)
+		_tube(&"TreeTrunks", at, trunk_tip, 0.21 * size, BARK)
 		_tube(&"TreeTrunks", at + Vector3.UP * height * 0.72,
 			trunk_tip + Vector3(-0.43, -0.07, 0.10), 0.085 * size, BARK)
 		_leaf(trunk_tip + Vector3(-0.42, 0.27, 0.11), Vector3(1.21, 1.17, 1.02) * size, LEAVES[0], 0.28)
@@ -207,7 +213,7 @@ func _add_walkers(span: Vector2, street_z: float, side: float, rng: RandomNumber
 		walker.origin = Vector3(0, WALK_TOP + 0.02, street_z + side * (3.29 + index * 0.22))
 		walker.span = Vector2(span.x + 0.85, span.y - 0.85)
 		walker.speed = rng.randf_range(1.28, 2.12)
-		walker.size = rng.randf_range(0.90, 1.10)
+		walker.size = rng.randf_range(0.85, 1.0)
 		var distance := (walker.span.y - walker.span.x) * (index + rng.randf_range(0.23, 0.77)) / count
 		walker.distance = distance if index % 2 == 0 else 2.0 * (walker.span.y - walker.span.x) - distance
 		_walkers.append(walker)

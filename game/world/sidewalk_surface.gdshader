@@ -25,7 +25,7 @@ void fragment() {
 	vec3 lit = mix(daylight, daylight * deep_blue, night * 0.77);
 	lit = mix(lit, COLOR.rgb * (0.65 + 0.52 * night), float(lamp_glass));
 	float curb = min(abs(point.z - 14.5), min(abs(point.z + 18.5), abs(point.z + 41.5)));
-	float bank = smoothstep(3.0,4.36,curb) * (1.0 - smoothstep(-23.7,-23.25,point.y));
+	float bank = 0.32 * smoothstep(3.0,5.1,curb) * (1.0 - smoothstep(-23.7,-23.25,point.y));
 	float portal = smoothstep(26.0,33.0,abs(point.x));
 	ALBEDO = mix(mix(lit,sky_tint,haze), fog_color, max(bank,portal));
 }

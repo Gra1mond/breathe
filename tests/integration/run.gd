@@ -93,10 +93,13 @@ func _run() -> void:
 	_key(KEY_E, false)
 	await _ticks(2)
 	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
+	var stack := main.world.get_node("AirStack") as Node3D
+	_check(not stack.has_node("AirPulse"), "До продажи труба не активна")
 	var air_before: float = main.state.air_percent
 	_check(is_equal_approx(air_before, 99.99), "Воздух убывает при сборе")
 	await _press_e()
 	_check(main.state.money == 0.05 and main.state.slots[0] == 0.0, "Продажа по новому нажатию E")
+	_check(stack.has_node("AirPulse"), "Продажа отправляет воздух в трубу")
 	_check(main.state.air_percent == air_before, "Продажа не меняет мировой запас")
 	await _approach(&"bridge")
 	_check("$0.05" in hint.text and "Купить" in hint.text, "Доступная покупка показывает точную цену")
@@ -104,5 +107,7 @@ func _run() -> void:
 	_check(main.state.bridge_open and main.state.money == 0.0, "Покупка за заработанные деньги")
 	await _press_e()
 	_check(main.state.bridge_open and main.state.money == 0.0, "Нет повторной оплаты")
+	await _ticks(390)
+	_check(not stack.has_node("AirPulse"), "Выброс завершается")
 	print("integration: ошибок: ", failures)
 	quit(1 if failures else 0)
