@@ -24,7 +24,7 @@ func _run() -> void:
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
-	await _case("Три дороги с 15 машинами, цикл скрыт тоннелями", _street_traffic)
+	await _case("45 машин, безопасные повороты и обгоны, скрытый цикл", _street_traffic)
 	await _case("Остановка у перехода и старт на зелёный", _signals)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
@@ -48,62 +48,79 @@ func _case(description: String, test: Callable) -> void:
 
 
 func _street_traffic() -> bool:
+	const FLEET_SIZE := 15
 	const SPAN := 96.0
-	const STEP := 7.0 / 60.0
-	const EPSILON := 0.001
 	var streets := _world.get_node_or_null("CityBackdrop/Streets")
 	if streets == null or streets.get_child_count() != 3:
 		return false
 	var fleets: Array[MultiMesh] = []
+	var lights: Array[MultiMesh] = []
 	for street in streets.get_children():
 		var cars := street.get_node_or_null("Traffic/Cars") as MultiMeshInstance3D
-		if cars == null or not cars.visible:
+		var headlights := street.get_node_or_null("Traffic/Headlights") as MultiMeshInstance3D
+		if cars == null or headlights == null or not cars.visible:
 			return false
 		fleets.append(cars.multimesh)
+		lights.append(headlights.multimesh)
+		if cars.multimesh.instance_count != FLEET_SIZE:
+			return false
 
-	var previous: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
-	var moves := [0, 0, 0]
-	var wraps := [0, 0, 0]
-	for frame in 121:
-		await process_frame
+	var previous: Array[PackedFloat32Array] = []
+	var previous_speed := PackedFloat32Array()
+	previous_speed.resize(FLEET_SIZE * fleets.size())
+	for fleet in fleets:
+		previous.append(fleet.buffer)
+	var turned := false
+	var wrapped := false
+	var varied_speed := false
+	var passed := false
+	var street_z: Array[float] = []
+	for street: Node3D in streets.get_children():
+		street_z.append(street.position.z)
+	var lead: Node = streets.get_child(0).get_node("Traffic")
+	for frame in 3600:
+		lead.call("_process", 1.0 / 60.0)
+		var positions := PackedVector2Array()
 		for road in fleets.size():
-			var fleet := fleets[road]
-			if fleet.instance_count != 15 or fleet.visible_instance_count not in [-1, 15]:
+			var buffer := fleets[road].buffer
+			if buffer.size() != FLEET_SIZE * 12 or buffer != lights[road].buffer:
 				return false
-			var buffer := fleet.buffer
-			if buffer.size() != 180:
-				return false
-			var forward: Array[float] = []
-			var reverse: Array[float] = []
-			for index in 15:
-				var x := buffer[12 * index + 3]
-				var z := buffer[12 * index + 11]
-				if not is_equal_approx(absf(z), 1.35) or absf(z) + 0.84 > 2.7 or absf(x) > SPAN * 0.5:
+			for i in FLEET_SIZE:
+				var slot := i * 12
+				var sample := road * FLEET_SIZE + i
+				var at := Vector2(buffer[slot + 3], buffer[slot + 11])
+				var before := Vector2(previous[road][slot + 3], previous[road][slot + 11])
+				var forward := Vector2(buffer[slot], buffer[slot + 8])
+				if absf(at.x) > SPAN * 0.5 or absf(forward.length() - 1.0) > 0.001:
 					return false
-				var lane := forward if z > 0.0 else reverse
-				lane.append(x)
-				if frame == 0:
-					continue
-				var old_x := previous[road][12 * index + 3]
-				var dx := (x - old_x) * signf(z)
-				var lane_bit := 1 if z > 0.0 else 2
-				if absf(dx - STEP) <= EPSILON:
-					moves[road] |= lane_bit
-				elif absf(old_x) > 46.8 and absf(x) > 46.8 and absf(dx + SPAN - STEP) <= EPSILON:
-					wraps[road] |= lane_bit
-				else:
-					return false
-			if forward.size() != 8 or reverse.size() != 7:
-				return false
-			for lane: Array[float] in [forward, reverse]:
-				lane.sort()
-				for i in range(1, lane.size()):
-					if lane[i] - lane[i - 1] < 2.2:
+				positions.append(at + Vector2(0, street_z[road]))
+				if absf(forward.y) > 0.98 and absf(absf(at.x - 14.0) - 1.35) < 0.12:
+					turned = true
+				for z in street_z:
+					var offset := at.y + street_z[road] - z
+					if absf(forward.x) > 0.95 and offset * forward.x < -0.8 							and absf(offset) < 1.6 and absf(at.x - 14.0) > 9.0:
+						passed = true
+				if absf(at.x - before.x) > SPAN * 0.5:
+					if absf(at.x) < 46.8 or absf(before.x) < 46.8:
 						return false
-				if lane[0] + SPAN - lane[-1] < 2.2:
+					wrapped = true
+					continue
+				var speed := at.distance_to(before) * 60.0
+				if speed > 10.1:
 					return false
+				if frame > 1 and absf(speed - previous_speed[sample]) > 0.7:
+					print('speed ', frame, ' ', sample, ' ', speed, ' ', previous_speed[sample], ' at ', at)
+					return false
+				varied_speed = varied_speed or (speed > 0.2 and speed < 4.5)
+				previous_speed[sample] = speed
 			previous[road] = buffer
-	return moves == [3, 3, 3] and wraps == [3, 3, 3]
+		for i in positions.size():
+			for j in range(i + 1, positions.size()):
+				if positions[i].distance_squared_to(positions[j]) < 2.15 * 2.15:
+					print('separation ', frame, ' ', i, ' ', j, ' ', positions[i], ' ', positions[j])
+					return false
+	return turned and wrapped and varied_speed and passed
+
 
 
 func _roof() -> bool:
@@ -347,20 +364,27 @@ func _day_cycle() -> bool:
 func _signals() -> bool:
 	var traffic := _world.get_node("CityBackdrop/Streets/Street1/Traffic")
 	var fleet := (traffic.get_node("Cars") as MultiMeshInstance3D).multimesh
-	for i in 420:
+	var waiting := PackedInt32Array([-1, -1])
+	var departed := 0
+	var old := fleet.buffer
+	for i in 1680:
 		traffic.call("_process", 1.0 / 60.0)
-	var stopped := fleet.buffer
-	for i in 30:
-		traffic.call("_process", 1.0 / 60.0)
-	var lanes := 0
-	for i in 15:
-		var slot := i * 12 + 3
-		var line := 9.0 if i < 8 else 19.0
-		if is_equal_approx(stopped[slot], line) and fleet.buffer[slot] == stopped[slot]:
-			lanes |= 1 if i < 8 else 2
-	for i in 180:
-		traffic.call("_process", 1.0 / 60.0)
-	for i in 15:
-		if stopped[i * 12 + 3] == fleet.buffer[i * 12 + 3]:
-			return false
-	return lanes == 3
+		var sample := fleet.buffer
+		var tint: Color = traffic.road_lighting.get_shader_parameter("signal_color")
+		for car in fleet.instance_count:
+			var slot := 12 * car
+			var heading := sample[slot]
+			var x := sample[slot + 3]
+			var z := sample[slot + 11]
+			if absf(heading) < 0.999 or absf(absf(z) - 1.35) > 0.001:
+				continue
+			var lane := 0 if heading > 0 else 1
+			var line := 9.0 if lane == 0 else 19.0
+			if tint.r > tint.g * 2.0 and absf(x - line) < 0.035 and absf(x - old[slot + 3]) < 0.0005:
+				waiting[lane] = car
+			elif tint.g > tint.r * 2.0 and waiting[lane] == car and (x - line) * heading > 0.5:
+				departed |= 1 << lane
+		old = sample
+		if departed == 3:
+			return true
+	return false

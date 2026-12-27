@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, depth_draw_never;
 
-uniform float cars[15];
+uniform vec4 cars[30]; // Position xz and forward xz in the reflection coordinate space.
+uniform int car_count;
 uniform float night;
 uniform float junction;
 uniform bool avenue;
@@ -14,11 +15,11 @@ uniform vec3 lamp_color : source_color;
 uniform vec3 headlight_color : source_color = vec3(0.83, 0.91, 1.0);
 
 varying vec2 street_position;
-varying float world_z;
+varying vec2 world_position;
 
 void vertex() {
 	street_position = VERTEX.xz;
-	world_z = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 }
 
 float lamp_pool(vec2 p, float side) {
@@ -35,15 +36,15 @@ void fragment() {
 	float lamps = max(lamp_pool(p, 1.0), lamp_pool(p, -1.0));
 	float beams = 0.0;
 	float tail = 0.0;
-	if (!avenue) {
-		for (int i = 0; i < 15; i++) {
-			float dir = i < 8 ? 1.0 : -1.0;
-			float along = (p.x - cars[i]) * dir;
-			float side = abs(abs(p.y - dir * 1.35) - 0.61);
-			beams = max(beams, smoothstep(0.9, 1.35, along) * (1.0 - smoothstep(1.3, 5.8, along))
-				* (1.0 - smoothstep(0.04, max(0.1, 0.23 * along), side)));
-			tail = max(tail, 1.0 - smoothstep(0.0, 1.0, length(vec2(along + 1.25, side * 2.8))));
-		}
+	vec2 light_position = avenue ? world_position : p;
+	for (int i = 0; i < car_count; i++) {
+		vec2 offset = light_position - cars[i].xy;
+		vec2 forward = cars[i].zw;
+		float along = dot(offset, forward);
+		float side = abs(abs(dot(offset, vec2(-forward.y, forward.x))) - 0.61);
+		beams = max(beams, smoothstep(0.9, 1.35, along) * (1.0 - smoothstep(1.3, 5.8, along))
+			* (1.0 - smoothstep(0.04, max(0.1, 0.23 * along), side)));
+		tail = max(tail, 1.0 - smoothstep(0.0, 1.0, length(vec2(along + 1.25, side * 2.8))));
 	}
 	float outer = avenue ? 1.0 : smoothstep(3.9, 4.0, dx);
 	float stripe = (1.0 - smoothstep(0.035, 0.08, abs(abs(p.y) - 0.11))) * outer;
@@ -60,7 +61,7 @@ void fragment() {
 	ALBEDO = (road + (light + signal_color * reflection) * gloss * (0.32 + night)) * mix(1.0, 0.78, dimming);
 	float fade = 1.0 - smoothstep(2.0, 2.73, abs(p.y)) * 0.58;
 	if (avenue) {
-		fade *= smoothstep(-48.4, -44.2, world_z) * (1.0 - smoothstep(17.2, 22.4, world_z));
+		fade *= smoothstep(-48.4, -44.2, world_position.y) * (1.0 - smoothstep(17.2, 22.4, world_position.y));
 	}
 	ALPHA = fade * (0.45 + 0.36 * night + 0.18 * max(beams, lamps)) * (avenue ? 1.0 : 1.0 - smoothstep(27.0, 34.0, abs(p.x)));
 }
