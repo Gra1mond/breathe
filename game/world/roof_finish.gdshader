@@ -1,6 +1,6 @@
 shader_type spatial;
 
-uniform vec4 concrete : source_color = vec4(0.79, 0.66, 0.58, 1.0);
+uniform vec4 concrete : source_color = vec4(0.67, 0.63, 0.57, 1.0);
 varying vec2 world_xz;
 
 float grain(vec2 xy) {

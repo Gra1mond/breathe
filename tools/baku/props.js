@@ -78,21 +78,43 @@ export function kiosk(part) {
 export function shopFacade() {
   const ring=(name,profile,key)=>loft(name,profile.map(([z,r])=>[z,0,0,r,r]),48,key);
   ring('Recessed plinth',[[0,.86],[.10,.86]],'uiInk');
-  ring('Tapered storefront shell',[[.06,.82],[.14,.88],[1.0,.95],[2.15,1.08],[2.36,1.10]],'shopBody');
+  ring('Counter drum',[[.06,.82],[.14,.88],[1.0,.95],[1.105,.962]],'shopBody');
+  ring('Header',[[2.045,1.068],[2.15,1.08],[2.36,1.10]],'shopBody');
+  // A continuous U-shaped section leaves the front open all the way to the back wall.
+  const verts=[], faces=[], steps=36, n=steps+3;
+  for(const [z,r] of [[1.105,.962],[2.045,1.068]]) {
+    const cut=Math.asin(.674/r);
+    for(let i=0;i<=steps;i++) {
+      const t=cut+(2*Math.PI-2*cut)*i/steps;
+      verts.push([r*Math.sin(t),-r*Math.cos(t),z]);
+    }
+    verts.push([-.674,.18,z],[.674,.18,z]);
+  }
+  for(let i=0;i<n;i++) {
+    const j=(i+1)%n;
+    faces.push([i,j,j+n,i+n]);
+  }
+  faces.push(Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i));
+  mesh('Open service bay',verts,faces,'shopBody');
+  B('Lined rear wall',[0,.138,1.575],[1.34,.056,.95],'teal',.012);
+  B('Worktop',[0,-.696,1.108],[1.35,1.32,.07],'bluegray',.012,0,0,1);
+  B('Ceiling',[0,-.49,2.035],[1.35,1.30,.05],'uiInk',0);
+  for(const x of [-.657,.657]) {
+    B('Interior panel',[x,-.426,1.571],[.039,1.15,.924],'teal',0);
+    for(const z of [1.32,1.64,1.93]) B('Shelf cleat',[x*.952,-.268,z],[.058,.624,.038],'bluegray',.005,0,0,1);
+  }
   ring('Lower ochre skirt',[[.085,.857],[.145,.885]],'shopTrim');
   ring('Lower crown rim',[[2.35,1.26],[2.39,1.30]],'shopTrim');
   ring('Round sign crown',[[2.385,1.25],[2.41,1.28],[2.78,1.28],[2.805,1.25]],'shopCrown');
   ring('Upper crown rim',[[2.80,1.30],[2.84,1.26]],'shopTrim');
-  B('Silver window frame',[0,-.895,1.57],[1.42,.50,1.05],'pale',.022);
-  B('Dark closed glazing',[0,-1.145,1.57],[1.22,.035,.84],'uiInk',.006);
-  B('Silver center mullion',[0,-1.163,1.57],[.06,.04,.84],'pale',.006);
-  for (const x of [-.32,.32]) {
-    B('Closed shutter inset',[x,-1.174,1.57],[.51,.032,.73],'teal',.011);
-    for(let i=0;i<8;i++)
-      B('Pressed shutter rib',[x,-1.193,1.25+i*.092],[.50,.018,.018],'bluegray',0);
+  for(const x of [-.69,.69]) {
+    B('Enamel jamb',[x,-.905,1.57],[.11,.61,1.06],'cream',.027);
+    B('Shadow reveal',[x*.925,-1.128,1.57],[.045,.16,.94],'uiInk',.009);
+    for(const z of [1.18,1.97]) B('Screw',[x,-1.214,z],[.032,.015,.032],'shopTrim',.007);
   }
-  B('Closed plaque housing',[0,-1.198,1.56],[.535,.055,.194],'uiInk',.018);
-  B('Closed plaque face',[0,-1.229,1.56],[.498,.021,.156],'shopCrown',.009);
+  B('Transom',[0,-.96,2.065],[1.48,.53,.105],'cream',.018);
+  B('Inner lintel',[0,-1.125,2.0],[1.29,.17,.052],'uiInk',.009);
+  B('Service counter',[0,-1.18,1.11],[1.53,.39,.057],'teal',.014);
   B('Ivory window sill',[0,-1.03,1.04],[1.49,.54,.11],'cream',.022);
   B('Blank crown plaque',[0,-1.18,2.60],[1.48,.28,.24],'cream',.022);
 }
@@ -291,13 +313,21 @@ export function skyline() {
 }
 
 export function ledTv() {
-  B('Rolled graphite housing',[0,.035,0],[1.60,.14,.96],'uiInk',.045,0,0,3);
-  B('Blue grey bezel',[0,-.033,0],[1.557,.048,.908],'bluegray',.020,0,0,3);
-  B('Recessed display glass',[0,-.049,.011],[1.491,.030,.838],'screen',.012,0,0,3);
-  B('Lower enamel lip',[0,-.056,-.432],[1.47,.025,.052],'uiInk',.012);
-  B('Stand socket',[0,.06,-.447],[.35,.17,.095],'uiInk',.020);
-  for(const x of [.627,.676]) B('Status lamp',[x,-.072,-.423],[.025,.009,.014],'mint',.004);
-  for(const x of [-.61,.61]) B('Rear inset',[x,.106,-.08],[.14,.017,.32],'teal',.007);
+  B('Rounded tube housing',[0,.115,0],[1.65,.53,1.015],'teal',.106,0,0,4);
+  B('Rear cover',[0,.397,0],[1.24,.19,.75],'uiInk',.073,0,0,3);
+  B('Ivory bezel',[0,-.139,0],[1.635,.147,.986],'cream',.07,0,0,4);
+  B('Rubber gasket',[-.049,-.197,.02],[1.432,.09,.826],'uiInk',.044,0,0,4);
+  B('Phosphor glass',[-.049,-.231,.02],[1.37,.056,.754],'screen',.026,0,0,3);
+  for(let i=0;i<7;i++) {
+    B('Speaker vent',[.729,-.215,.32-.037*i],[.091,.013,.014],'uiInk',.004);
+    B('Cooling slots',[0,.499,.235-.066*i],[.94,.014,.026],'teal',.005);
+  }
+  for(const z of [-.072,-.225]){
+    cylinder('Dial',[.726,-.234,z],.058,.061,'uiInk',true,16);
+    B('Tick',[.726,-.268,z],[.013,.012,.075],'cream',.004);
+  }
+  B('Power LED',[.729,-.224,-.343],[.05,.02,.025],'coral',.007);
+  B('Swivel neck',[0,.06,-.48],[.38,.26,.115],'uiInk',.032);
 }
 
 export function cartoonCar() {

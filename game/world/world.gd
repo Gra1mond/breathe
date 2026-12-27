@@ -30,7 +30,7 @@ const BRIDGE_WIDTH := 1.8
 const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
-const STREET_Y := -18.0
+const STREET_Y := -24.0
 const STREET_ZS := [-41.5, -18.5, 14.5]
 const STREET_HALF_LENGTH := 51.0
 const ROAD_SURFACE := STREET_Y + 0.03
@@ -53,7 +53,7 @@ const EDGE := Color("94a5ae")
 const ROAD_COLOR := Color("666d77")
 const STREET_LAMP_COLOR := Color("ffc778")
 const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
-const TV_FACE_Z := 0.075
+const TV_FACE_Z := 0.315
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _cube := BoxMesh.new()
@@ -82,6 +82,7 @@ var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
+var _walk := preload("res://game/world/sidewalks.gd").new()
 var _street_lights: Array[ShaderMaterial] = []
 
 
@@ -89,11 +90,13 @@ func _ready() -> void:
 	_build_roof()
 	_build_shop()
 	_build_shop_facade()
+	_fit_counters()
 	_build_air_board()
 	_build_bridge_panel()
 	var crossing_house := _build_crossing()
 	_build_city(crossing_house)
 	_build_vents()
+	_build_stack()
 	_build_light()
 	_build_sky_art()
 	for point in [Vector3(-2.65, 2.45, -2.5), Vector3(5, 2.2, -3.4), Vector3(-5.4, 2.6, -1.5)]:
@@ -163,16 +166,16 @@ func _apply_air() -> void:
 	var percent := snappedf(_air, 0.01)
 	var loss := (100.0 - percent) / 90.0
 	_air_readout.text = "%.2f%%" % percent
-	_sun.light_color = Color("f8e9d8").lerp(Color("bed0f0"), loss)
-	_environment.ambient_light_color = Color("deeaf1").lerp(Color("b2c2d5"), loss)
+	_sun.light_color = Color("f8efe2").lerp(Color("bed0f0"), loss)
+	_environment.ambient_light_color = Color("e0e5ed").lerp(Color("b2c2d5"), loss)
 	_environment.ambient_light_energy = lerpf(0.65, 0.43, loss)
-	_sky.sky_top_color = Color("73a0b9").lerp(Color("576476"), loss)
-	_sky.sky_horizon_color = Color("c4d9d8").lerp(Color("a3acb7"), loss)
+	_sky.sky_top_color = Color("708cad").lerp(Color("576476"), loss)
+	_sky.sky_horizon_color = Color("cbd4df").lerp(Color("a3acb7"), loss)
 	_sun.light_color = _sun.light_color.lerp(Color("99b8ff"), _night).lerp(Color("ff9960"), _twilight)
-	_environment.ambient_light_color = _environment.ambient_light_color.lerp(Color("738ed0"), _night)
+	_environment.ambient_light_color = _environment.ambient_light_color.lerp(Color("91a3c2"), _night)
 	_environment.ambient_light_energy *= lerpf(1.0, 0.52, _night)
-	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("071339"), _night).lerp(Color("584c86"), _twilight)
-	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("203966"), _night).lerp(Color("ffac75"), _twilight)
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("121b32"), _night).lerp(Color("584c86"), _twilight)
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("394861"), _night).lerp(Color("e8ab85"), _twilight)
 	for lamp in _warm_lights:
 		lamp.light_energy = _night * 1.45
 	for facade in _facades:
@@ -181,14 +184,16 @@ func _apply_air() -> void:
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_mist.set_shader_parameter("tint", _sky.sky_horizon_color)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.007, 0.019, loss)
+	_environment.fog_density = lerpf(0.0048, 0.015, loss)
+	_walk.set_lighting(_night, loss, _sky.sky_horizon_color)
 	for lights in _street_lights:
 		lights.set_shader_parameter(&"dimming", loss)
 		lights.set_shader_parameter("night", _night)
 	_sun_art.modulate = Color(0.87, 0.85, 0.80, 0.74).lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
 	_sun_art.modulate.a *= 1.0 - _night
-	var cloud_tint := Color(0.94, 0.96, 0.97, 0.85).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
-	cloud_tint = cloud_tint.lerp(Color(0.16, 0.21, 0.39, 0.36), _night).lerp(Color("ffc295"), _twilight * 0.7)
+	$SkyIllustrations/StackBank.modulate = Color.WHITE.lerp(Color("445373"), _night)
+	var cloud_tint := Color(0.99, 0.99, 1.0, 0.98).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
+	cloud_tint = cloud_tint.lerp(Color(0.29, 0.35, 0.46, 0.48), _night).lerp(Color("ffc295"), _twilight * 0.7)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
 			cloud.modulate = cloud_tint * (0.90 if layer == _cloud_layers[1] else 1.0)
@@ -225,7 +230,7 @@ func _process(delta: float) -> void:
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	var floor := _solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("c9a995"))
+	var floor := _solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("b9ad9c"))
 	var finish := ShaderMaterial.new()
 	finish.shader = ROOF_FINISH
 	floor.material_override = finish
@@ -236,9 +241,9 @@ func _build_roof() -> void:
 	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
-		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("b69a88"))
+		_box(roof, Vector3(x, 0.004, 0.4), Vector3(0.022, 0.008, 10.12), Color("a99682"))
 	for z in [-2.2, 0.4, 3.0]:
-		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("cba799"))
+		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("b2a28e"))
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
@@ -266,6 +271,87 @@ func _build_roof() -> void:
 		_box(_gate_art, Vector3(side * 0.83, 0.45, 0), Vector3(0.12, 0.9, 0.15), INK)
 
 
+func _fit_counters() -> void:
+	var stall := get_node("AirKiosk") as Node3D
+	var shop := get_node("ShopFacade") as Node3D
+	var wood := Color("a97450")
+	var steel := Color("506371")
+	# The wall, shallow shelves and stock sit behind the two cutout vendors.
+	_box(stall, Vector3(0, 1.76, -0.98), Vector3(3.0, 1.83, 0.095), Color("334958"))
+	for x: float in [-1.46, 1.46]:
+		_box(stall, Vector3(x, 1.79, -0.5), Vector3(0.083, 1.71, 0.86), steel)
+		_box(stall, Vector3(x, 2.19, 0.30), Vector3(0.055, 0.93, 0.055), INK)
+	for y: float in [1.50, 2.08]:
+		_box(stall, Vector3(0, y, -0.75), Vector3(2.94, 0.052, 0.39), wood)
+		for x: float in [-1.21, -0.8, 0.08, 0.93, 1.27]:
+			_carton(stall, Vector3(x, y+0.03, -0.72), 0.302, CREAM if x < 0 else MINT)
+	_box(stall, Vector3(0, 2.54, -0.36), Vector3(2.26, 0.068, 0.10), INK)
+	_box(stall, Vector3(0, 2.513, -0.30), Vector3(2.17, 0.035, 0.048), CREAM)
+	# Receipt book and adding machine.
+	_box(stall, Vector3(-0.74, 1.22, 0.21), Vector3(0.37, 0.039, 0.31), CREAM)
+	_box(stall, Vector3(-0.88, 1.242, 0.21), Vector3(0.022, 0.012, 0.31), CORAL)
+	_box(stall, Vector3(-1.22, 1.30, 0.12), Vector3(0.4, 0.2, 0.38), steel)
+	_box(stall, Vector3(-1.22, 1.42, 0.05), Vector3(0.39, 0.11, 0.24), INK)
+	_box(stall, Vector3(-1.22, 1.42, 0.174), Vector3(0.28, 0.066, 0.012), MINT)
+	for i in 4:
+		_box(stall, Vector3(-1.35 + i*0.085, 1.407, 0.24), Vector3(0.058,0.023,0.055), CREAM)
+	var card := _group(stall, "Tariff", Vector3(1.43, 1.89, 0.36))
+	_box(card, Vector3.ZERO, Vector3(0.53, 0.69, 0.04), INK)
+	var paper := _box(card, Vector3(0,0,0.021), Vector3(0.487, 0.638, 0.012), CREAM)
+	var paper_finish := _material(CREAM).duplicate() as StandardMaterial3D
+	paper_finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paper_finish.albedo_color = Color("dfd1af")
+	paper.material_override = paper_finish
+	_letter(card, "ТАРИФ", Vector3(0,0.193,0.032), 48, 0.002, INK)
+	_letter(card, "1 ПАКЕТ", Vector3(0,0.035,0.032), 48, 0.0019, INK)
+	_letter(card, "$%.2f" % preload("res://game/core/balance.gd").BAG_PRICE, Vector3(0,-0.149,0.032), 60, 0.00235, Color("9b4635"))
+	# Storage shelves are set into the bay. The counter stays clear in front of the clerk.
+	var bay := _group(shop, "Stockroom", Vector3.ZERO)
+	for side: float in [-1, 1]:
+		for level: float in [1.32,1.64]:
+			_box(bay, Vector3(side*0.49, level, 0.23), Vector3(0.29,0.038,0.65), wood)
+			_box(bay, Vector3(side*0.49, level, 0.558), Vector3(0.29,0.044,0.022), INK)
+			for i in 2:
+				_carton(bay, Vector3(side*0.49,level+0.02,0.045+i*0.22),0.212, CREAM)
+		for i in 3:
+			var cylinder := CylinderMesh.new()
+			cylinder.radial_segments = 12
+			var x := side*(0.39+0.09*i)
+			var tint := [MINT,CORAL,CREAM][i] as Color
+			_mesh(bay,cylinder,Vector3(x,1.748,0.479),Vector3(0.078,0.09,0.078),tint)
+			_mesh(bay,cylinder,Vector3(x,1.846,0.479),Vector3(0.053,0.012,0.053),INK)
+	_box(bay, Vector3(0,1.82,-0.063), Vector3(0.46,0.27,0.03), INK)
+	for i in 5:
+		_box(bay, Vector3(0,1.73+i*0.042,-0.039), Vector3(0.39,0.014,0.025), steel)
+	_box(bay,Vector3(0,1.974,0.83),Vector3(0.76,0.044,0.13), INK)
+	_box(bay,Vector3(0,1.95,0.84),Vector3(0.696,0.022,0.11), CREAM)
+	var bulb := OmniLight3D.new()
+	bulb.position = Vector3(0,1.87,0.81)
+	bulb.light_color = Color("ffe3bc")
+	bulb.light_energy = 0.26
+	bulb.omni_range = 1.18
+	bay.add_child(bulb)
+	_box(bay, Vector3(-0.45,1.231,1.026), Vector3(0.308,0.169,0.285), Color("507678"))
+	_box(bay, Vector3(-0.45,1.334,0.982), Vector3(0.283,0.119,0.169), INK)
+	_box(bay, Vector3(-0.45,1.338,1.073), Vector3(0.20,0.053,0.013), MINT)
+	for i in 4:
+		_box(bay, Vector3(-0.555+i*0.066,1.32,1.12), Vector3(0.044,0.017,0.046), CREAM)
+	_box(bay, Vector3(0.09,1.157,1.082), Vector3(0.28,0.026,0.19), wood)
+	_box(bay, Vector3(0.09,1.175,1.082), Vector3(0.26,0.012,0.18), CREAM)
+	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
+	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
+	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
+
+
+func _carton(parent: Node3D, at: Vector3, size: float, label: Color) -> void:
+	var carton := _group(parent, "Parcel", at)
+	carton.scale = Vector3.ONE * size
+	_box(carton, Vector3(0,0.41,0), Vector3(1,0.82,0.87), Color("bc8657"))
+	_box(carton, Vector3(0,0.69,0), Vector3(0.16,0.27,0.89), Color("e4b774"))
+	_box(carton, Vector3(0,0.27,0.44), Vector3(0.72,0.26,0.025), label)
+	_box(carton, Vector3(-0.08,0.27,0.46), Vector3(0.42,0.054,0.012), INK)
+
+
 func _build_shop() -> void:
 	var shop := _group(self, "AirKiosk", Vector3(-2.65, 0, -2.75))
 	var counter := _body(shop, "Counter", Vector3.ZERO, "sell")
@@ -273,7 +359,7 @@ func _build_shop() -> void:
 	var model := KIOSK.instantiate() as Node3D
 	shop.add_child(model)
 	_awning_hem = model.get_node("CanvasHem") as Node3D
-	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.458), 64, 0.0035, CREAM)
+	_neon(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.485), 2.64, Color("20ffd2"))
 	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
 	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
 	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
@@ -291,11 +377,13 @@ func _build_shop_facade() -> void:
 	collider.position.y = 1.18
 	shop.add_child(collider)
 	shop.add_child(SHOP_FACADE.instantiate())
-	const SIGN := "МАГАЗИН"
-	const FONT_SIZE := 72
-	var width := LETTER_FONT.get_string_size(SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("794e42"))
-	_letter(shop, "ЗАКРЫТО", Vector3(0, 1.56, 1.244), 54, 0.00220, INK)
+	_neon(shop, "МАГАЗИН", Vector3(0, 2.60, 1.347), 1.71, Color("ff513d"))
+	var opening := QuadMesh.new()
+	opening.size = Vector2(1.15, 1.02)
+	var static_tv := ShaderMaterial.new()
+	static_tv.shader = preload("res://game/world/shop_static.gdshader")
+	opening.material = static_tv
+	_add_street_mesh(shop, opening, Vector3(0, 1.49, 0.62))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
@@ -319,23 +407,23 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 func _build_air_board() -> void:
 	var board := _body(self, "AirBoard", Vector3(0.85, 0, -3.23))
 	var screen := _add_standing_tv(board, 1.73, 1.0)
-	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(0, 0.22, TV_FACE_Z), 56, 0.0027, CREAM)
-	_air_readout = _letter(screen, "100.00%", Vector3(0, -0.10, TV_FACE_Z), 96, 0.00315, MINT)
+	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(-0.049, 0.208, TV_FACE_Z), 56, 0.0027, CREAM)
+	_air_readout = _letter(screen, "100.00%", Vector3(-0.049, -0.091, TV_FACE_Z), 96, 0.00315, MINT)
 
 
 func _build_bridge_panel() -> void:
 	var panel := _body(self, "BridgePanel", Vector3(5.35, 0, -4.12), "bridge")
 	panel.rotation.y = -0.22
 	var screen := _add_standing_tv(panel, 1.49, 0.82)
-	_letter(screen, "МОСТ", Vector3(0, 0.15, TV_FACE_Z), 88, 0.00335, CREAM)
+	_letter(screen, "МОСТ", Vector3(-0.049, 0.168, TV_FACE_Z), 88, 0.00335, CREAM)
 	const STATUS_SIZE := 56
 	var open_width := LETTER_FONT.get_string_size(BRIDGE_OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE).x
-	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(0, -0.17, TV_FACE_Z), STATUS_SIZE,
-		minf(0.00265, 1.43 / open_width), Color("e0b9a5"))
+	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(-0.049, -0.137, TV_FACE_Z), STATUS_SIZE,
+		minf(0.00265, 1.25 / open_width), Color("e0b9a5"))
 
 
 func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> Node3D:
-	_shape(body, Vector3(0, height, -0.012), Vector3(1.6, 0.96, 0.135) * width_scale)
+	_shape(body, Vector3(0, height, -0.08), Vector3(1.65, 1.015, 0.69) * width_scale)
 	var pedestal_height := height - 0.41 * width_scale
 	_shape(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.24, pedestal_height, 0.24))
 	var pedestal := SCREEN_PEDESTAL.instantiate() as Node3D
@@ -345,6 +433,15 @@ func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> 
 	var screen := _group(body, "Screen", Vector3(0, height, 0))
 	screen.scale = Vector3.ONE * width_scale
 	screen.add_child(LED_TV.instantiate())
+	var glass := PlaneMesh.new()
+	glass.orientation = PlaneMesh.FACE_Z
+	glass.subdivide_width = 28
+	glass.subdivide_depth = 16
+	glass.size = Vector2(1.345, 0.739)
+	var phosphor := ShaderMaterial.new()
+	phosphor.shader = preload("res://game/world/phosphor.gdshader")
+	glass.material = phosphor
+	_add_street_mesh(screen, glass, Vector3(-0.049, 0.02, 0.26))
 	return screen
 
 
@@ -391,7 +488,8 @@ func _build_city(crossing_house: Node3D) -> void:
 	lamp_glow.material = glow_material
 	_build_street_frontage(backdrop, lamp_glow)
 	for index in STREET_ZS.size():
-		_build_street(streets, index, STREET_ZS[index], lamp_glow)
+		_build_street(streets, index, STREET_ZS[index])
+	_walk.build(streets, ROAD_SURFACE)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
 	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,
@@ -406,38 +504,95 @@ func _build_skyline(parent: Node3D) -> void:
 	var skyline := _group(parent, "Skyline", Vector3.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4182
-	for color in ["bd765e", "936057", "838da4", "687f92", "746682"]:
+	var palette := ["c1a68d", "b19c8b", "b4aeb9", "a6b0b0", "b5a2a3"]
+	for i in palette.size():
 		var material := ShaderMaterial.new()
 		material.shader = FACADE
-		material.set_shader_parameter("brick", Color(color))
+		material.set_shader_parameter("brick", Color(palette[i]))
+		material.set_shader_parameter("window_contrast", 0.68 if i < 2 else 0.49)
+		material.set_shader_parameter("lamps", 1.0 if i < 2 else 0.60)
 		_facades.append(material)
+	var hip := CylinderMesh.new()
+	hip.radial_segments = 4
+	hip.rings = 0
+	hip.bottom_radius = sqrt(0.5)
+	hip.top_radius = 0.24
+	hip.height = 1.0
 	for ring in 2:
-		var count := 34 + ring * 18
+		var count := 27 + ring * 14
 		for i in count:
-			var angle := TAU * i / count + ring * 0.08
-			var radius := 54.0 + ring * 36.0 + rng.randf_range(-4.0, 4.0)
+			var angle := TAU * i / count + ring * 0.07 + rng.randf_range(-0.022, 0.022)
+			var radius := 54.0 + ring * 37.0 + rng.randf_range(-5.5, 5.5)
 			var at := Vector3(sin(angle), 0, cos(angle)) * radius
-			var top := rng.randf_range(3, 14) + ring * rng.randf_range(8, 24)
-			var width := rng.randf_range(6.5, 10.0)
+			var top := rng.randf_range(0.5, 12.5) + ring * rng.randf_range(8.0, 20.0)
+			var width := rng.randf_range(6.7, 11.6)
 			var paint := _facades[rng.randi_range(0 if ring == 0 else 2, 4)]
+			var stone: Color = paint.get_shader_parameter("brick")
+			var facing := -1.0 if i % 2 == 0 else 1.0
 			_tower_piece(skyline, at, STREET_Y, top, width, paint)
-			if i % 5 == 0:
-				_tower_piece(skyline, at, top, top + 3.2, width * 0.7, paint)
-				_tower_piece(skyline, at, top + 3.2, top + 5.8, width * 0.45, paint)
-				_backdrop_box(skyline, at + Vector3.UP * (top + 8.0), Vector3(0.19, 4.5, 0.19), INK)
-	for point in [Vector3(-23, 2, -27.5), Vector3(20, 5, -31), Vector3(-1.3, 7.8, -32.7)]:
-		var tank := TANK.instantiate() as Node3D
-		tank.position = point + Vector3(-1.5, 0, 0.5)
-		tank.scale = Vector3.ONE * (0.56 if point.x < 0 else 0.79)
-		skyline.add_child(tank)
+			match i % 6:
+				0:
+					_tower_piece(skyline, at + Vector3(facing * width * 0.13, 0, -0.5),
+						top, top + 3.3, width * 0.68, paint)
+					_backdrop_box(skyline, at + Vector3(facing * width * 0.19, top + 4.12, -0.6),
+						Vector3(width * 0.39, 1.65, width * 0.31), stone.darkened(0.11))
+				1, 4:
+					var crown := _group(skyline, "HippedRoof", at + Vector3.UP * (top + 1.22))
+					var roof := _mesh(crown, hip, Vector3.ZERO,
+						Vector3(1, 2.45, 1), stone.darkened(0.18))
+					# Rotate the square before applying the different width and depth.
+					roof.rotation.y = PI / 4.0
+					crown.scale = Vector3(width * 1.01, 1, width * 0.85)
+					roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				2:
+					_backdrop_box(skyline, at + Vector3(facing * width * 0.24, top + 0.95, 0.5),
+						Vector3(width * 0.32, 1.9, width * 0.54), stone.darkened(0.10))
+				3:
+					var annex := at + Vector3(facing * width * 0.47, 0, width * 0.25)
+					_tower_piece(skyline, annex, STREET_Y, top - 3.8, width * 0.60, paint)
+
+	var neighbor := get_node("Crossing/Neighbor") as Node3D
+	var skylight := Vector3(-2.39, 0.17, 0.56)
+	_solid(neighbor, "SkylightBase", skylight,
+		Vector3(0.98, 0.34, 1.30), Color("a19085"))
+	_box(neighbor, skylight + Vector3.UP * 0.22, Vector3(1.05, 0.12, 1.36), Color("485e62"))
+	for z in [0.26, 0.86]:
+		_box(neighbor, Vector3(-2.39, 0.456, z), Vector3(0.86, 0.018, 0.52), Color("83a6a6"))
+	for x in [-1.57, -0.03]:
+		_box(neighbor, Vector3(x, 0.015, 1.90), Vector3(0.08, 0.025, 0.89), Color("e6c6a0"))
 
 
-func _tower_piece(parent: Node3D, at: Vector3, bottom: float, top: float, width: float, paint: Material) -> void:
+func _tower_piece(parent: Node3D, at: Vector3, bottom: float, top: float, width: float, paint: ShaderMaterial) -> void:
 	var size := Vector3(width, top - bottom, width * 0.84)
 	var tower := _box(parent, at + Vector3.UP * (top + bottom) * 0.5, size, INK)
 	tower.material_override = paint
 	tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_backdrop_box(parent, at + Vector3.UP * top, Vector3(width + 0.23, 0.32, size.z + 0.23), EDGE)
+	var stone: Color = paint.get_shader_parameter("brick")
+	_backdrop_box(parent, at + Vector3.UP * (top - 0.19),
+		Vector3(width + 0.14, 0.25, size.z + 0.14), stone.darkened(0.15))
+	_backdrop_box(parent, at + Vector3.UP * top,
+		Vector3(width + 0.43, 0.21, size.z + 0.43), stone.lightened(0.17))
+	if width > 4.0:
+		return
+	# Street roofs are seen from above and hold distinct, broad utility shapes.
+	var hand := -1.0 if posmod(int(at.x + at.z), 2) == 0 else 1.0
+	match posmod(int(at.x - at.z), 3):
+		0:
+			_backdrop_box(parent, at + Vector3(hand * 0.6, top + 0.40, 0.1),
+				Vector3(1.52, 0.70, 1.22), Color("a3a29b"))
+			_backdrop_box(parent, at + Vector3(hand * 0.6, top + 0.80, 0.1),
+				Vector3(1.68, 0.17, 1.35), Color("697e81"))
+		1:
+			_backdrop_box(parent, at + Vector3(hand * 0.9, top + 0.64, -0.6),
+				Vector3(0.64, 1.10, 0.72), stone.darkened(0.16))
+			_backdrop_box(parent, at + Vector3(hand * 0.9, top + 1.15, -0.6),
+				Vector3(0.85, 0.23, 0.88), stone.lightened(0.10))
+		2:
+			_backdrop_box(parent, at + Vector3(0.1, top + 0.27, -0.24),
+				Vector3(1.92, 0.4, 1.22), Color("88999c"))
+			for dx in [-0.46, 0.34]:
+				_backdrop_box(parent, at + Vector3(dx + 0.1, top + 0.47, -0.24),
+					Vector3(0.68, 0.08, 0.98), Color("6b8387"))
 
 
 func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
@@ -505,21 +660,12 @@ func _build_perimeter(parent: Node3D) -> void:
 		_backdrop_box(flank, Vector3(0, WALL_TOP - 0.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
 
 
-func _build_street(parent: Node3D, street_index: int, street_z: float, lamp_glow: PlaneMesh) -> void:
+func _build_street(parent: Node3D, street_index: int, street_z: float) -> void:
 	const TUNNEL_EDGE := 0.38
 	const TUNNEL_COLOR := Color("596773")
 	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
 	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, 0),
 		Vector3(STREET_HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), ROAD_COLOR)
-	for side: float in [-1.0, 1.0]:
-		var curb_z := side * (ROAD_HALF_WIDTH + 0.105)
-		for segment in [Vector2(-33, 11.3), Vector2(16.7, 33)]:
-			var center: float = (segment.x + segment.y) * 0.5
-			var length_x: float = segment.y - segment.x
-			_backdrop_box(street, Vector3(center, ROAD_SURFACE + 0.045, curb_z),
-				Vector3(length_x, 0.15, 0.21), Color("bba697"))
-			_backdrop_box(street, Vector3(center, ROAD_SURFACE + 0.018, curb_z + side * 0.62),
-				Vector3(length_x, 0.16, 1.03), Color("a39389"))
 	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
 	var length := STREET_HALF_LENGTH - portal_edge
 	var clearance := PORTAL_CEILING - STREET_Y
@@ -543,7 +689,6 @@ func _build_street(parent: Node3D, street_index: int, street_z: float, lamp_glow
 	_street_lights.append(lights)
 	var lit_road := _group(street, "RoadLighting", Vector3(0, ROAD_SURFACE + 0.015, 0))
 	_add_street_mesh(lit_road, surface, Vector3.ZERO)
-	_build_street_lamps(street, lamp_glow)
 	var traffic := Node3D.new()
 	traffic.name = "Traffic"
 	traffic.position = Vector3(0, ROAD_SURFACE, 0)
@@ -589,10 +734,31 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 	var house := HOUSE.instantiate() as Node3D
 	house.name = title
 	house.position = at
-	house.scale = Vector3(footprint.x, (at.y - STREET_Y) / HOUSE_BASE_DEPTH, footprint.y)
+	house.scale = Vector3(footprint.x, (at.y + 18.0) / HOUSE_BASE_DEPTH, footprint.y)
 	house.rotation.y = yaw
 	parent.add_child(house)
+	for i in palette.size():
+		palette[i] = palette[i].lerp(Color("b3a493"), 0.28)
 	_paint_house(house, palette, shared)
+	for material in shared.values():
+		if material.resource_name == HOUSE_LIT_GLASS:
+			material.emission = Color("987756")
+			_house_materials[material] = Color("bba384")
+		elif material.resource_name == &"Petrol window glass":
+			_house_materials[material] = Color("73929a")
+		elif material.resource_name == &"Painted blue reflections":
+			_house_materials[material] = Color("95aeab")
+
+	var tank := TANK.instantiate() as Node3D
+	tank.name = "WaterTank"
+	tank.position = Vector3(-1.60, 0, -0.03)
+	tank.scale = Vector3.ONE * (0.50 if title == "SageHouse" else 0.61)
+	tank.rotation.y = yaw * 2.0
+	house.add_child(tank)
+	if title != "SageHouse":
+		var vent := _group(house, "RoofVent", Vector3(0.45, 0, -1.57))
+		_backdrop_box(vent, Vector3(0, 0.43, 0), Vector3(0.61, 0.86, 0.67), palette[2])
+		_backdrop_box(vent, Vector3(0, 0.82, 0), Vector3(0.83, 0.18, 0.84), palette[1])
 	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
 		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -660,6 +826,15 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "ZenithBank", CLOUD_STREAK, Vector3(10, 137, -9), 98.0)
 	_sky_sprite(near_clouds, "ZenithPuff", CLOUD_PUFF, Vector3(-28, 96, 7), 44.0).flip_h = true
 	_sky_sprite(far_clouds, "ZenithSouthStreak", CLOUD_STREAK, Vector3(-5, 132, 44), 43.0)
+	# Group broad banks at different altitudes, leaving clear gaps for the sun.
+	for i in 13:
+		var angle := TAU * i / 13.0
+		var point := Vector3(cos(angle)*101.0, 46.0 + 16.0*sin(i*2.7), sin(angle)*101.0)
+		var bank := _sky_sprite(far_clouds, "Cumulus", CLOUD_PUFF, point, 54.0 + 12.0*cos(i*1.9))
+		bank.flip_h = i % 2 == 0
+		bank.scale.y = 1.13 + 0.22*sin(i)
+	var cap := _sky_sprite(sky_art, "StackBank", CLOUD_PUFF, Vector3(6,27,-2), 21.0)
+	cap.render_priority = 3
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
@@ -689,6 +864,9 @@ func _build_light() -> void:
 	_sky.sky_curve = 0.38
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.adjustment_enabled = true
+	_environment.adjustment_contrast = 1.04
+	_environment.adjustment_saturation = 0.94
 	_environment.fog_enabled = true
 	_environment.fog_height = -9.0
 	_environment.fog_height_density = 0.85
@@ -700,7 +878,7 @@ func _build_light() -> void:
 	_sun.basis = Basis.looking_at(-SUN_DIRECTION)
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_sun.shadow_enabled = true
-	_sun.shadow_opacity = 0.58
+	_sun.shadow_opacity = 0.45
 	_sun.shadow_blur = 2.4
 	_sun.shadow_bias = 0.15
 	_sun.shadow_normal_bias = 2.8
@@ -708,6 +886,31 @@ func _build_light() -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 24.0
 	add_child(_sun)
+
+
+func _build_stack() -> void:
+	var stack := _body(self, "AirStack", Vector3(7.04, 0, -2.29))
+	_shape(stack, Vector3(0, 1.65, 0), Vector3(1.21, 3.3, 1.21))
+	_box(stack, Vector3(0, 0.21, 0), Vector3(1.41, 0.42, 1.41), INK)
+	var shaft := CylinderMesh.new()
+	shaft.radial_segments = 24
+	shaft.top_radius = 0.39
+	shaft.bottom_radius = 0.56
+	shaft.height = 65.0
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/world/stack.gdshader")
+	shaft.material = paint
+	_add_street_mesh(stack, shaft, Vector3(0,32.6,0))
+	for level: float in [0.46, 0.65, 2.8, 5.8, 8.8, 11.8, 14.8, 17.8]:
+		var collar := CylinderMesh.new()
+		collar.height = 0.135
+		collar.top_radius = 0.62 - level * 0.003
+		collar.bottom_radius = collar.top_radius
+		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK)
+	for x: float in [-0.185,0.185]:
+		_box(stack, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE)
+	for i in 32:
+		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE)
 
 
 func _build_vents() -> void:
@@ -737,7 +940,12 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	label.pixel_size = pixel
 	label.modulate = color
 	label.outline_size = 0
-	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if parent.name == "Screen":
+		label.outline_size = 4
+		label.outline_modulate = Color(0.18, 0.98, 0.8, 0.19)
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	else:
+		label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.position = at
 	parent.add_child(label)
 	return label
@@ -817,3 +1025,31 @@ func _mesh(parent: Node3D, geometry: Mesh, at: Vector3, size: Vector3, color: Co
 	model.material_override = _material(color)
 	parent.add_child(model)
 	return model
+
+
+func _neon(parent: Node3D, words: String, at: Vector3, width: float, hue: Color) -> void:
+	var plate := _group(parent, "Neon", at)
+	var height := 0.37 if width < 2 else 0.43
+	_box(plate, Vector3.ZERO, Vector3(width, height, 0.068), Color("182236"))
+	for side: float in [-1, 1]:
+		_box(plate, Vector3(0, side * height * 0.49, 0.032), Vector3(width, 0.025, 0.038), EDGE)
+		_box(plate, Vector3(side * (width * 0.5 - 0.024), 0, 0.035), Vector3(0.048,height,0.04), EDGE)
+		for y: float in [-0.105, 0.105]:
+			_box(plate, Vector3(side * (width * 0.5 - 0.024), y, 0.059), Vector3.ONE * 0.018, INK)
+	var pixel := (width - 0.22) / LETTER_FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+	for layer in 4:
+		var tint := hue
+		tint.a = [0.10, 0.22, 0.94, 1.0][layer]
+		if layer == 3:
+			tint = hue.lerp(Color.WHITE, 0.62)
+		var lettering := _letter(plate, words, Vector3(0, 0.005, 0.041 + layer * 0.006), 96, pixel, tint)
+		lettering.outline_size = [24, 13, 5, 0][layer]
+		lettering.outline_modulate = tint
+		lettering.render_priority = layer * 2 + 1
+		lettering.outline_render_priority = layer * 2
+	var light := OmniLight3D.new()
+	light.light_color = hue
+	light.light_energy = 0.68
+	light.omni_range = 1.05
+	light.position.z = 0.25
+	plate.add_child(light)

@@ -1,12 +1,13 @@
 extends Node2D
 
 # UV-like coordinates: ±1 at the two pinches, v=0 on the mouth, v=1 at the base.
+var _pleats_start: int
 var _pieces: Array[Polygon2D] = []
 var _silhouettes: Array[PackedVector2Array] = []
 
 
 func _ready() -> void:
-	_piece(Color(0.12, 0.28, 0.36, 0.12), [-1, 0, -0.83, -0.20, -0.46, -0.40,
+	_piece(Color(0.06, 0.22, 0.31, 0.20), [-1, 0, -0.83, -0.20, -0.46, -0.40,
 		-0.08, -0.45, 0.32, -0.43, 0.72, -0.29, 1, 0, 1.07, 0.24, 1.10, 0.49,
 		1.03, 0.78, 0.81, 0.95, 0.46, 1.03, -0.28, 1.06, -0.72, 0.98,
 		-0.97, 0.81, -1.10, 0.52, -1.10, 0.26])
@@ -23,7 +24,7 @@ func _ready() -> void:
 	_piece(Color(0.68, 0.95, 0.97, 0.65), [-0.92, 0.77, -0.70, 0.91, -0.26, 0.98,
 		0.45, 0.95, 0.79, 0.88, 0.98, 0.75, 0.81, 0.94, 0.45, 1.015,
 		-0.26, 1.045, -0.71, 0.97])
-	_piece(Color(0.93, 0.87, 0.62, 0.94), [-1, 0, -0.82, -0.18, -0.46, -0.37,
+	_piece(Color(0.91, 0.98, 1.0, 0.93), [-1, 0, -0.82, -0.18, -0.46, -0.37,
 		-0.08, -0.425, 0.32, -0.40, 0.72, -0.26, 1, 0, 0.72, -0.19,
 		0.32, -0.33, -0.08, -0.35, -0.46, -0.30, -0.82, -0.11])
 	_piece(Color(0.97, 1.0, 1.0, 0.84), [-0.76, 0.29, -0.62, 0.16, -0.41, 0.09,
@@ -40,12 +41,33 @@ func _ready() -> void:
 	_piece(Color(0.95, 1.0, 1.0, 0.52), [0.50, 0.95, 0.70, 0.87, 0.81, 0.78,
 		0.73, 0.88, 0.60, 0.94])
 
+	# Folded rim, seams and reflections on the two layers of clear film.
+	_piece(Color("4568779e"), [-1,0,-0.65,0.12,-0.14,0.17,0.42,0.14,1,0,
+		0.44,0.19,-0.14,0.22,-0.66,0.16])
+	_piece(Color("faffffd9"), [-1,0,-0.65,0.08,-0.14,0.13,0.42,0.10,1,0,
+		0.42,0.15,-0.14,0.18,-0.65,0.12])
+	_piece(Color("f2ffffaa"), [-0.84,-0.09,-0.5,-0.29,-0.13,-0.32,-0.46,-0.20])
+	_piece(Color("c8faff72"), [0.26,-0.27,0.65,-0.18,0.81,-0.08,0.54,-0.14])
+	for side: float in [-1, 1]:
+		_piece(Color("f3ffffba"), [side,0,side*0.99,0.34,side*0.92,0.61,
+			side*0.78,0.79,side*0.91,0.52])
+		_piece(Color("36749178"), [side,0,side*0.78,0.21,side*0.55,0.48,side*0.83,0.25])
+		_piece(Color("efffff91"), [side*0.85,0.75,side*0.46,0.91,side*0.16,0.93,side*0.61,0.91])
+	_pleats_start = _pieces.size()
+	for side: float in [-1, 1]:
+		for i in 3:
+			var u := side * (0.76 - i * 0.21 + 0.052 * sin(i*4.1 + side))
+			_piece(Color("42738659"), [u,0.96,u+side*0.043,0.69,u-side*0.16,0.34+0.12*sin(i*1.7+side),u,0.68])
+			_piece(Color("faffff74"), [u,0.96,u-side*0.033,0.71,u-side*0.16,0.34+0.12*sin(i*1.7+side),u,0.68])
+
 
 func _deform(fill: float, width: float, flutter: float) -> void:
 	var tautness := 1.0 - fill
 	var rise := lerpf(19.0, 121.0, fill)
-	var drop := lerpf(35.0, 112.0, fill)
+	var drop := lerpf(50.0, 112.0, fill)
 	for i in _pieces.size():
+		if i >= _pleats_start:
+			_pieces[i].modulate.a = tautness * tautness
 		var shape := _silhouettes[i]
 		var points := PackedVector2Array()
 		points.resize(shape.size())
