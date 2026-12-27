@@ -53,7 +53,7 @@ func _roof() -> bool:
 
 
 func _guard_facing() -> bool:
-	var guards := _world.find_children("*", "Sprite3D", true, false)
+	var guards := _world.get_node("AirKiosk").find_children("*", "Sprite3D", true, false)
 	if guards.size() != 2:
 		return false
 	var camera := Camera3D.new()

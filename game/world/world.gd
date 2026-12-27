@@ -6,6 +6,9 @@ const VENT := preload("res://game/models/vent.glb")
 const KIOSK := preload("res://game/models/kiosk.glb")
 const BRIDGE := preload("res://game/models/bridge.glb")
 const HOUSE := preload("res://game/models/house.glb")
+const CLOUD_PUFF := preload("res://game/world/cloud_puff.svg")
+const CLOUD_STREAK := preload("res://game/world/cloud_streak.svg")
+const SUN_ART := preload("res://game/world/cartoon_sun.svg")
 
 const ROOF_EDGE := -4.8
 const BRIDGE_X := 4.2
@@ -13,6 +16,10 @@ const BRIDGE_WIDTH := 1.8
 const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
+const STREET_Y := -18.0
+const HOUSE_BASE_DEPTH := 17.81
+const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
+const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
 
 const INK := Color("29364c")
 const CREAM := Color("fff2d9")
@@ -35,8 +42,10 @@ var _air := 100.0
 var _sky: ProceduralSkyMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
+var _sun_art: Sprite3D
+var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
-var _house_materials: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
+var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
 
 
 func _ready() -> void:
@@ -44,9 +53,11 @@ func _ready() -> void:
 	_build_shop()
 	_build_air_board()
 	_build_bridge_panel()
-	_build_crossing()
+	var crossing_house := _build_crossing()
+	_build_city(crossing_house)
 	_build_vents()
 	_build_light()
+	_build_sky_art()
 	_apply_air()
 
 
@@ -81,27 +92,35 @@ func _apply_air() -> void:
 	var displayed := "%.2f%%" % _air
 	if _air_readout.text != displayed:
 		_air_readout.text = displayed
-	_sun.light_color = Color("ffdfae").lerp(Color("adc3eb"), loss)
-	_sun.light_energy = lerpf(0.96, 0.25, loss)
-	_environment.ambient_light_color = Color("c9e7ff").lerp(Color("aab6cf"), loss)
-	_environment.ambient_light_energy = lerpf(0.45, 0.32, loss)
-	_sky.sky_top_color = Color("549ed4").lerp(Color("535f72"), loss)
-	_sky.sky_horizon_color = Color("e1f3ed").lerp(Color("a1aab6"), loss)
+	_sun.light_color = Color("ffe3b8").lerp(Color("adc3eb"), loss)
+	_sun.light_energy = lerpf(0.88, 0.25, loss)
+	_environment.ambient_light_color = Color("e2efff").lerp(Color("aab6cf"), loss)
+	_environment.ambient_light_energy = lerpf(0.69, 0.32, loss)
+	_sky.sky_top_color = Color("489bd6").lerp(Color("535f72"), loss)
+	_sky.sky_horizon_color = Color("b3e1ef").lerp(Color("a1aab6"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
-	_sky.ground_bottom_color = Color("aabec0").lerp(Color("5a6678"), loss)
+	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.005, 0.016, loss)
-	for source in _house_materials:
-		var color := source.albedo_color
+	_environment.fog_density = lerpf(0.004, 0.017, loss)
+	_sun_art.modulate = Color.WHITE.lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
+	var cloud_tint := Color.WHITE.lerp(Color("a3acbf"), loss)
+	for layer in _cloud_layers:
+		for cloud: Sprite3D in layer.get_children():
+			cloud.modulate = cloud_tint
+	for material in _house_materials:
+		var color := _house_materials[material]
 		var gray := color.get_luminance()
 		var dim := Color(gray * 0.86, gray * 0.95, gray)
-		_house_materials[source].albedo_color = color.lerp(dim, loss * 0.84)
+		material.albedo_color = color.lerp(dim, loss * 0.84)
 
 
 func _process(delta: float) -> void:
 	_wind_time = fmod(_wind_time + delta, TAU * 10.0)
 	var gust := 0.5 + 0.5 * sin(_wind_time * 0.7)
 	_awning_hem.rotation.x = sin(_wind_time * 2.6) * (0.05 + 0.19 * gust)
+	# Move entire layers around the skyline so no cloud pops on a wrap boundary.
+	_cloud_layers[0].rotation.y = fposmod(_cloud_layers[0].rotation.y - delta * 0.013, TAU)
+	_cloud_layers[1].rotation.y = fposmod(_cloud_layers[1].rotation.y - delta * 0.007, TAU)
 	var camera := get_viewport().get_camera_3d()
 	if camera != null:
 		for guard in _guards:
@@ -112,9 +131,9 @@ func _process(delta: float) -> void:
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("deb59e"))
-	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ce907b"))
-	var ground := _box(roof, Vector3(0, -18.20, 0), Vector3(800, 0.4, 800), Color("879ba3"))
+	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("e9aa91"))
+	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ec9c81"))
+	var ground := _box(roof, Vector3(0, STREET_Y - 0.20, 0), Vector3(800, 0.4, 800), Color("82a9b8"))
 	var ground_material := ground.material_override as StandardMaterial3D
 	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -206,7 +225,7 @@ func _build_bridge_panel() -> void:
 	_letter(panel, "МОСТ", Vector3(0, 1.249, 0.135), 72, 0.0026, INK)
 
 
-func _build_crossing() -> void:
+func _build_crossing() -> Node3D:
 	var crossing := _group(self, "Crossing", Vector3.ZERO)
 	_bridge_floor = _body(crossing, "BridgeFloor", Vector3(BRIDGE_X, -0.10, BRIDGE_CENTER))
 	_shape(_bridge_floor, Vector3.ZERO, Vector3(BRIDGE_WIDTH, 0.2, BRIDGE_LENGTH))
@@ -222,17 +241,86 @@ func _build_crossing() -> void:
 	var house := HOUSE.instantiate() as Node3D
 	house.name = "ReferenceHouse"
 	neighbor.add_child(house)
-	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
-		for surface in model.mesh.get_surface_count():
-			var source := model.mesh.surface_get_material(surface) as StandardMaterial3D
-			if not _house_materials.has(source):
-				_house_materials[source] = source.duplicate() as StandardMaterial3D
-			model.set_surface_override_material(surface, _house_materials[source])
 	_rail(neighbor, Vector3(-3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(0, 0, -2.4), 6.4)
 	_rail(neighbor, Vector3(-2.45, 0, 2.4), 1.5)
 	_rail(neighbor, Vector3(1.65, 0, 2.4), 3.1)
+	return house
+
+
+func _build_city(crossing_house: Node3D) -> void:
+	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
+	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
+	_paint_house(crossing_house, [], shared)
+	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -24.5), Vector2(1.41, 1.16), -0.20,
+		[Color("ed9188"), Color("ffc0a4"), Color("c16768"), Color("d58a91")], shared)
+	_backdrop_house(backdrop, "SageHouse", Vector3(-1.3, 7.8, -29.7), Vector2(1.09, 1.12), 0.20,
+		[Color("88c9ae"), Color("c8dfbf"), Color("63958c"), Color("88afb4")], shared)
+	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -28.0), Vector2(1.40, 1.21), 0.16,
+		[Color("f1b485"), Color("ffe0b7"), Color("c68978"), Color("d9a98d")], shared)
+
+
+func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vector2, yaw: float,
+		palette: Array[Color], shared: Dictionary[StandardMaterial3D, StandardMaterial3D]) -> void:
+	var house := HOUSE.instantiate() as Node3D
+	house.name = title
+	house.position = at
+	house.scale = Vector3(footprint.x, (at.y - STREET_Y) / HOUSE_BASE_DEPTH, footprint.y)
+	house.rotation.y = yaw
+	parent.add_child(house)
+	_paint_house(house, palette, shared)
+
+
+func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[StandardMaterial3D, StandardMaterial3D]) -> void:
+	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		for surface in model.mesh.get_surface_count():
+			var source := model.mesh.surface_get_material(surface) as StandardMaterial3D
+			var base := source.albedo_color
+			var paint: StandardMaterial3D
+			var index := -1 if palette.is_empty() else HOUSE_FINISH.find(source.resource_name)
+			if index >= 0:
+				base = palette[index]
+				paint = source.duplicate() as StandardMaterial3D
+			else:
+				if not shared.has(source):
+					shared[source] = source.duplicate() as StandardMaterial3D
+				paint = shared[source]
+			if not _house_materials.has(paint):
+				_house_materials[paint] = base
+				paint.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			model.set_surface_override_material(surface, paint)
+
+
+func _build_sky_art() -> void:
+	var sky_art := _group(self, "SkyIllustrations", Vector3.ZERO)
+	_sun_art = _sky_sprite(sky_art, "CartoonSun", SUN_ART, SUN_DIRECTION.normalized() * 105.0, 18.0)
+	_sun_art.render_priority = -1
+	# Two distances and angular speeds give the sky subtle parallax without crossing the playable roof.
+	var near_clouds := _group(sky_art, "NearClouds", Vector3.ZERO)
+	var far_clouds := _group(sky_art, "FarClouds", Vector3.ZERO)
+	_cloud_layers.assign([near_clouds, far_clouds])
+	_sky_sprite(near_clouds, "WestPuff", CLOUD_PUFF, Vector3(-43, 23, -72), 28.0)
+	_sky_sprite(near_clouds, "EastStreak", CLOUD_STREAK, Vector3(32, 16, -80), 23.0)
+	_sky_sprite(near_clouds, "BackPuff", CLOUD_PUFF, Vector3(28, 25, 81), 30.0).flip_h = true
+	_sky_sprite(far_clouds, "HighStreak", CLOUD_STREAK, Vector3(-18, 64, -129), 31.0)
+	_sky_sprite(far_clouds, "EastPuff", CLOUD_PUFF, Vector3(105, 31, -107), 36.0).flip_h = true
+	_sky_sprite(far_clouds, "WestStreak", CLOUD_STREAK, Vector3(-125, 45, 24), 38.0).flip_h = true
+	_sky_sprite(far_clouds, "SouthStreak", CLOUD_STREAK, Vector3(51, 20, 116), 27.0)
+
+
+func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.name = title
+	sprite.texture = art
+	sprite.pixel_size = width / art.get_width()
+	sprite.position = at
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.double_sided = false
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sprite)
+	return sprite
 
 
 func _build_light() -> void:
@@ -244,8 +332,8 @@ func _build_light() -> void:
 	_environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
 	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_128
 	_sky = ProceduralSkyMaterial.new()
-	_sky.sun_angle_max = 10.0
-	_sky.sun_curve = 0.09
+	_sky.sun_angle_max = 0.0
+	_sky.sky_curve = 0.38
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.fog_enabled = true
@@ -254,10 +342,12 @@ func _build_light() -> void:
 	add_child(node)
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-49, -32, 0)
+	_sun.basis = Basis.looking_at(-SUN_DIRECTION)
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_sun.shadow_enabled = true
-	_sun.shadow_blur = 1.5
-	_sun.light_angular_distance = 2.5
+	_sun.shadow_opacity = 0.82
+	_sun.shadow_blur = 1.4
+	_sun.light_angular_distance = 1.6
 	_sun.directional_shadow_max_distance = 48.0
 	add_child(_sun)
 
@@ -343,6 +433,8 @@ func _material(color: Color) -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
 		material.roughness = 0.83
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_materials[color] = material
 	return _materials[color]
 

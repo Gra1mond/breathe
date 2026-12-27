@@ -68,7 +68,7 @@ function block(name, at, size, key, round, rx = 0, ry = 0, segments = 2) {
   ob.scale = size;
   bpy.ops.object.transform_apply({location:false, rotation:false, scale:true});
   ob.rotation_euler = [rx, ry, 0];
-  bevel(ob, round, segments);
+  if (round > 0) bevel(ob, round, segments);
   return seal(ob, key);
 }
 function plate(name, outline, thickness, key) {
