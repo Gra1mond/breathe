@@ -89,6 +89,7 @@ func _ready() -> void:
 	_build_roof()
 	_build_shop()
 	_build_shop_facade()
+	_fit_counters()
 	_build_air_board()
 	_build_bridge_panel()
 	var crossing_house := _build_crossing()
@@ -264,6 +265,55 @@ func _build_roof() -> void:
 		stripe.rotation.z = -0.35
 	for side in [-1.0, 1.0]:
 		_box(_gate_art, Vector3(side * 0.83, 0.45, 0), Vector3(0.12, 0.9, 0.15), INK)
+
+
+func _fit_counters() -> void:
+	var stall := get_node("AirKiosk") as Node3D
+	var shop := get_node("ShopFacade") as Node3D
+	var wood := Color("a97450")
+	var steel := Color("506371")
+	# The wall, shallow shelves and stock sit behind the two cutout vendors.
+	_box(stall, Vector3(0, 1.76, -0.98), Vector3(3.0, 1.83, 0.095), Color("334958"))
+	for x: float in [-1.46, 1.46]:
+		_box(stall, Vector3(x, 1.79, -0.5), Vector3(0.083, 1.71, 0.86), steel)
+		_box(stall, Vector3(x, 2.19, 0.30), Vector3(0.055, 0.93, 0.055), INK)
+	for y: float in [1.50, 2.08]:
+		_box(stall, Vector3(0, y, -0.75), Vector3(2.94, 0.052, 0.39), wood)
+		for x: float in [-1.21, -0.8, 0.08, 0.93, 1.27]:
+			_carton(stall, Vector3(x, y+0.03, -0.72), 0.302, CREAM if x < 0 else MINT)
+	_box(stall, Vector3(0, 2.54, -0.36), Vector3(2.26, 0.068, 0.10), INK)
+	_box(stall, Vector3(0, 2.513, -0.30), Vector3(2.17, 0.035, 0.048), CREAM)
+	# Receipt book and adding machine.
+	_box(stall, Vector3(-0.74, 1.22, 0.21), Vector3(0.37, 0.039, 0.31), CREAM)
+	_box(stall, Vector3(-0.88, 1.242, 0.21), Vector3(0.022, 0.012, 0.31), CORAL)
+	_box(stall, Vector3(-1.22, 1.30, 0.12), Vector3(0.4, 0.2, 0.38), steel)
+	_box(stall, Vector3(-1.22, 1.42, 0.05), Vector3(0.39, 0.11, 0.24), INK)
+	_box(stall, Vector3(-1.22, 1.42, 0.174), Vector3(0.28, 0.066, 0.012), MINT)
+	for i in 4:
+		_box(stall, Vector3(-1.35 + i*0.085, 1.407, 0.24), Vector3(0.058,0.023,0.055), CREAM)
+	var card := _group(stall, "Tariff", Vector3(1.43, 1.89, 0.36))
+	_box(card, Vector3.ZERO, Vector3(0.53, 0.69, 0.04), INK)
+	_box(card, Vector3(0,0,0.021), Vector3(0.487, 0.638, 0.012), CREAM)
+	_letter(card, "ТАРИФ", Vector3(0,0.193,0.032), 48, 0.002, INK)
+	_letter(card, "1 ПАКЕТ", Vector3(0,0.035,0.032), 48, 0.0019, INK)
+	_letter(card, "$0.05", Vector3(0,-0.149,0.032), 60, 0.00235, Color("9b4635"))
+	# Small parcels and a bell frame the opening without obscuring the figure.
+	_box(shop, Vector3(-0.46,1.56,1.177), Vector3(0.336,0.046,0.204), wood)
+	for i in 2:
+		_carton(shop, Vector3(-0.545+i*0.158,1.585,1.17),0.145, CREAM)
+	_carton(shop, Vector3(-0.479,1.146,1.182),0.216, MINT)
+	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
+	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
+	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
+
+
+func _carton(parent: Node3D, at: Vector3, size: float, label: Color) -> void:
+	var carton := _group(parent, "Parcel", at)
+	carton.scale = Vector3.ONE * size
+	_box(carton, Vector3(0,0.41,0), Vector3(1,0.82,0.87), Color("bc8657"))
+	_box(carton, Vector3(0,0.69,0), Vector3(0.16,0.27,0.89), Color("e4b774"))
+	_box(carton, Vector3(0,0.27,0.44), Vector3(0.72,0.26,0.025), label)
+	_box(carton, Vector3(-0.08,0.27,0.46), Vector3(0.42,0.054,0.012), INK)
 
 
 func _build_shop() -> void:
