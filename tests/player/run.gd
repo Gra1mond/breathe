@@ -41,7 +41,7 @@ var _passed := 0
 
 func _initialize() -> void:
 	await process_frame
-	for test in [_focus_obeys_line_of_sight, _hold_does_not_turn_into_a_sale,
+	for test in [_view_over_rail, _focus_obeys_line_of_sight, _hold_does_not_turn_into_a_sale,
 			_sprint_interrupts_collection, _slot_selection_precedes_collection,
 			_bridge_requires_a_new_press_and_ends_control, _mouse_looks_only_while_captured,
 			_mouse_aim_controls_interaction, _turn_during_press]:
@@ -364,4 +364,18 @@ func _bridge_requires_a_new_press_and_ends_control() -> bool:
 	_key(KEY_2, false)
 	_key(KEY_E, false)
 	_key(KEY_W, false)
+	return true
+
+
+func _view_over_rail() -> bool:
+	var camera := _player.get_node("Camera") as Camera3D
+	_player.position = Vector3(3.0, 0.02, 5.06)
+	camera.rotation = Vector3(-1.1, PI, 0)
+	for i in 30:
+		await physics_frame
+	_expect(camera.global_position.z > 5.5 and _player.position.z < 5.1, "Взгляд за перила")
+	camera.rotation = Vector3.ZERO
+	for i in 30:
+		await physics_frame
+	_expect(absf(camera.position.z) < 0.01, "Возврат камеры")
 	return true

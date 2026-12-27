@@ -75,6 +75,7 @@ func _physics_process(delta: float) -> void:
 	if _pending_slot >= 0:
 		_state.select_slot(_pending_slot)
 		_pending_slot = -1
+	_look_over_rail(delta)
 	_set_focus(_ray_target())
 	var sprinting := Input.is_action_pressed(&"sprint")
 	var filling := _interact(delta, sprinting)
@@ -145,3 +146,13 @@ func _set_focus(target: StringName) -> void:
 	if target != focus:
 		focus = target
 		focus_changed.emit(focus)
+
+
+func _look_over_rail(delta: float) -> void:
+	# Leave the kiosk and bridge sides clear for the interaction ray.
+	var forward := -_camera.basis.z
+	var lean := smoothstep(0.52, 0.83, -forward.y)
+	var outward := Vector2(smoothstep(6.7, 7.45, position.x), smoothstep(4.3, 5.04, position.z))
+	var view := Vector2(forward.x, forward.z).normalized()
+	var offset := outward * Vector2(maxf(view.x, 0), maxf(view.y, 0)) * lean * 0.76
+	_camera.position = _camera.position.lerp(Vector3(offset.x, 1.65, offset.y), 1.0 - exp(-12.0 * delta))

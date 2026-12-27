@@ -25,9 +25,19 @@ func set_fill(value: float) -> void:
 			_update_pose()
 
 
+var _light := Color.WHITE
+var _air_tint := Color.WHITE
+
+
+func set_light(tint: Color) -> void:
+	_light = tint
+	_art.modulate = _light * _air_tint
+
+
 func set_air(percent: float) -> void:
 	var loss := clampf((100.0 - percent) / 90.0, 0.0, 1.0)
-	_art.modulate = Color.WHITE.lerp(Color(0.82, 0.88, 0.97), loss)
+	_air_tint = Color.WHITE.lerp(Color(0.82, 0.88, 0.97), loss)
+	_art.modulate = _light * _air_tint
 
 
 func _ready() -> void:

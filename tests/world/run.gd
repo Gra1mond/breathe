@@ -23,7 +23,9 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
+	await _case("Сумерки, ночь и возврат дня", _day_cycle)
 	await _case("Три дороги с 15 машинами, цикл скрыт тоннелями", _street_traffic)
+	await _case("Остановка у перехода и старт на зелёный", _signals)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
 	await _case("Продавцы, прилавок, панель и нейтральное табло", _interactions)
@@ -323,3 +325,42 @@ func _fail(message: String) -> void:
 func _timed_out() -> void:
 	_fail("Раннер не завершил проверки вовремя")
 	quit(1)
+
+
+func _day_cycle() -> bool:
+	if not _world.has_method("set_day_seconds"):
+		return false
+	var sun := _world.get_node("Sun") as DirectionalLight3D
+	var day := sun.light_energy
+	_world.call("set_day_seconds", 630.0)
+	var dusk := sun.light_energy
+	_world.call("set_day_seconds", 900.0)
+	var night := sun.light_energy
+	_world.call("set_day_seconds", 1140.0)
+	var dawn := sun.light_energy
+	_world.call("set_day_seconds", 1199.75)
+	_world.call("_process", 0.25)
+	return day > dusk and dusk > night and dawn > night and dawn < day \
+		and is_equal_approx(sun.light_energy, day)
+
+
+func _signals() -> bool:
+	var traffic := _world.get_node("CityBackdrop/Streets/Street1/Traffic")
+	var fleet := (traffic.get_node("Cars") as MultiMeshInstance3D).multimesh
+	for i in 420:
+		traffic.call("_process", 1.0 / 60.0)
+	var stopped := fleet.buffer
+	for i in 30:
+		traffic.call("_process", 1.0 / 60.0)
+	var lanes := 0
+	for i in 15:
+		var slot := i * 12 + 3
+		var line := 9.0 if i < 8 else 19.0
+		if is_equal_approx(stopped[slot], line) and fleet.buffer[slot] == stopped[slot]:
+			lanes |= 1 if i < 8 else 2
+	for i in 180:
+		traffic.call("_process", 1.0 / 60.0)
+	for i in 15:
+		if stopped[i * 12 + 3] == fleet.buffer[i * 12 + 3]:
+			return false
+	return lanes == 3

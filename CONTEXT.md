@@ -32,6 +32,8 @@
 | Единственное состояние, экономика, воздух | `game/core/state.gd`, `game/core/balance.gd` | `tests/core/run.gd` |
 | Управление и луч взаимодействия | `project.godot`, `game/player/player.tscn` | `tests/player/run.gd` |
 | Крыша, город, табло, мостик | `game/world/world.tscn` | `tests/world/run.gd` |
+| Сутки, туман, транспорт | [Рендеринг](docs/rendering.md), `game/world/street_traffic.gd` | `tests/world/run.gd` и `tests/player/run.gd` |
+| Водонапорные башни | [Модели](docs/assets.md), `tools/baku/water_tower.js` | Импорт и осмотр крыш |
 | Модели крыши, города, экранов и транспорта | `tools/baku/art_pass.js` → `game/models/*.glb` | `tests/world/run.gd` и осмотр с камеры |
 | Приёмка с игровыми ценами | `game/main.tscn` | `tests/acceptance/run.gd` |
 | Руки и пакет при камере | `game/hands/hands.tscn` | `tests/hands/run.gd` |

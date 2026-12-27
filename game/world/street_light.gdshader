@@ -1,20 +1,24 @@
 shader_type spatial;
-render_mode unshaded, depth_draw_never;
+render_mode unshaded, fog_disabled, depth_draw_never;
 
-uniform float travel;
+uniform float cars[15];
+uniform float night;
+uniform float junction;
+uniform bool avenue;
+uniform vec3 signal_color : source_color;
 uniform float dimming;
 uniform vec3 lamp_layout; // Positive-side reach, spacing, lateral offset.
-uniform vec4 lanes; // Lateral offset, forward spacing, reverse spacing, reverse phase.
-uniform vec3 headlight_origin; // Lens X, lens Z, loop end.
 uniform vec3 asphalt : source_color = vec3(0.25, 0.29, 0.34);
 uniform vec3 paint : source_color = vec3(0.76, 0.73, 0.64);
 uniform vec3 lamp_color : source_color;
 uniform vec3 headlight_color : source_color = vec3(0.83, 0.91, 1.0);
 
 varying vec2 street_position;
+varying float world_z;
 
 void vertex() {
 	street_position = VERTEX.xz;
+	world_z = (MODEL_MATRIX * vec4(VERTEX, 1.0)).z;
 }
 
 float lamp_pool(vec2 p, float side) {
@@ -25,33 +29,38 @@ float lamp_pool(vec2 p, float side) {
 	return pool * pool;
 }
 
-float headlight_pool(vec2 p, float direction, float spacing, float lane_phase) {
-	// Find the preceding car on the same cyclic spacing as the transform buffer.
-	float x = p.x * direction;
-	float along = mod(x + headlight_origin.z - headlight_origin.x - travel - lane_phase, spacing);
-	float car_x = x - along - headlight_origin.x;
-	float inside = step(-headlight_origin.z, car_x) * (1.0 - step(headlight_origin.z, car_x));
-	float across = abs(p.y - direction * lanes.x);
-	float fade = 1.0 - smoothstep(0.0, 5.0, along);
-	float beam = 1.0 - smoothstep(0.08, 0.55 + along * 0.23, abs(across - headlight_origin.y));
-	return inside * fade * beam * smoothstep(0.0, 0.35, along);
-}
-
 void fragment() {
 	vec2 p = street_position;
+	float dx = abs(p.x - junction);
 	float lamps = max(lamp_pool(p, 1.0), lamp_pool(p, -1.0));
-	float headlights = max(headlight_pool(p, 1.0, lanes.y, 0.0),
-		headlight_pool(p, -1.0, lanes.z, lanes.w));
-	// Fade reflected beams before either end of the hidden vehicle loop.
-	headlights *= 1.0 - smoothstep(34.6, 40.0, abs(p.x));
-	float stripe = (1.0 - smoothstep(0.055, 0.09, abs(p.y)))
-		* (1.0 - smoothstep(0.85, 0.95, abs(mod(p.x + 2.5, 5.0) - 2.5)))
-		* (1.0 - step(31.0, abs(p.x)));
-	float edge = 1.0 - smoothstep(0.045, 0.10, abs(abs(p.y) - 2.50));
-	float tire_tracks = 1.0 - smoothstep(0.0, 0.19, abs(abs(abs(p.y) - lanes.x) - 0.55));
-	vec3 road = mix(asphalt * (1.0 - 0.12 * tire_tracks), paint, max(stripe, edge * 0.7));
-	vec3 light = lamp_color * (0.48 * lamps) + headlight_color * (0.46 * headlights);
-	ALBEDO = (road * 0.83 + light) * mix(1.0, 0.78, dimming);
-	float marking = max(stripe, edge * 0.7);
-	ALPHA = min(0.90, 0.25 + marking * 0.46 + lamps * 0.38 + headlights * 0.32);
+	float beams = 0.0;
+	float tail = 0.0;
+	if (!avenue) {
+		for (int i = 0; i < 15; i++) {
+			float dir = i < 8 ? 1.0 : -1.0;
+			float along = (p.x - cars[i]) * dir;
+			float side = abs(abs(p.y - dir * 1.35) - 0.52);
+			beams = max(beams, smoothstep(0.9, 1.35, along) * (1.0 - smoothstep(1.3, 5.8, along))
+				* (1.0 - smoothstep(0.04, max(0.1, 0.23 * along), side)));
+			tail = max(tail, 1.0 - smoothstep(0.0, 1.0, length(vec2(along + 1.25, side * 2.8))));
+		}
+	}
+	float outer = avenue ? 1.0 : smoothstep(3.9, 4.0, dx);
+	float stripe = (1.0 - smoothstep(0.035, 0.08, abs(abs(p.y) - 0.11))) * outer;
+	float edge = (1.0 - smoothstep(0.035, 0.09, abs(abs(p.y) - 2.5))) * outer;
+	float crossing = avenue ? 0.0 : (1.0 - smoothstep(0.32, 0.4, abs(dx - 3.35)))
+		* (1.0 - smoothstep(0.13, 0.19, abs(mod(p.y + 0.3, 0.6) - 0.3)));
+	float grain = fract(sin(dot(floor(p * vec2(16.0, 43.0)), vec2(3.7, 37.2))) * 364.4);
+	float gloss = 0.78 + 0.22 * grain;
+	vec3 road = mix(asphalt * gloss, vec3(0.09, 0.14, 0.23) * gloss, night);
+	road = mix(road, paint * (1.0 - 0.58 * night), max(edge, crossing) * 0.78);
+	road = mix(road, vec3(0.88, 0.56, 0.17), stripe * 0.8);
+	float reflection = avenue ? 0.0 : 1.0 - smoothstep(0.0, 1.0, length(vec2((dx - 3.3) * 0.5, (p.y - sign(p.x - junction) * 2.4) * 1.3)));
+	vec3 light = lamp_color * (0.53 * lamps) + headlight_color * beams + vec3(0.94,0.07,0.03) * tail;
+	ALBEDO = (road + (light + signal_color * reflection) * gloss * (0.32 + night)) * mix(1.0, 0.78, dimming);
+	float fade = 1.0 - smoothstep(2.0, 2.73, abs(p.y)) * 0.58;
+	if (avenue) {
+		fade *= smoothstep(-48.4, -44.2, world_z) * (1.0 - smoothstep(17.2, 22.4, world_z));
+	}
+	ALPHA = fade * (0.45 + 0.36 * night + 0.18 * max(beams, lamps)) * (avenue ? 1.0 : 1.0 - smoothstep(27.0, 34.0, abs(p.x)));
 }

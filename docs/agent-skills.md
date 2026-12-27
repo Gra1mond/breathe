@@ -20,6 +20,7 @@
 | Исправление ошибки | [diagnosing-bugs](../.agents/skills/diagnosing-bugs/SKILL.md) | — |
 | Ревью изменений | [code-review](../.agents/skills/code-review/SKILL.md) | — |
 | Доказательство механики | [tdd](../.agents/skills/tdd/SKILL.md) | [godot-gdscript-headless-testing](../.agents/skills/godot-gdscript-headless-testing/SKILL.md) для проверок Godot. |
+| Туман, фасады, отражения | [godot-shaders](../.agents/skills/godot-shaders/SKILL.md) | [game-loop](../.agents/skills/game-loop/SKILL.md) и [проверка освещения](rendering.md) |
 | Экспорт игры | [godot-export](../.agents/skills/godot-export/SKILL.md) | — |
 | Передача незавершённой задачи по запросу | [handoff](../.agents/skills/handoff/SKILL.md) | Постоянная карта проекта — [CONTEXT.md](../CONTEXT.md). |
 
