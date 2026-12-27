@@ -147,9 +147,22 @@ func _finish_crossing() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.physical_keycode == KEY_N:
-		set_day_seconds(0.0 if _night >= 0.5 else 900.0)
+	if event.pressed and not event.echo and event.physical_keycode in [KEY_N, KEY_T]:
+		# Match progress along the arc, including the unequal twilight intervals.
+		if _seconds < 540.0:
+			set_day_seconds(remap(_seconds, 0.0, 540.0, 720.0, 1080.0))
+		elif _seconds < 720.0:
+			set_day_seconds(remap(_seconds, 540.0, 720.0, 1080.0, DAY_LENGTH))
+		elif _seconds < 1080.0:
+			set_day_seconds(remap(_seconds, 720.0, 1080.0, 0.0, 540.0))
+		else:
+			set_day_seconds(remap(_seconds, 1080.0, DAY_LENGTH, 540.0, 720.0))
 		get_viewport().set_input_as_handled()
+
+
+func _sky_arc(progress: float) -> Vector3:
+	var angle := (progress - 0.5) * 2.1
+	return Vector3(0.85 * sin(angle), 0.81 * cos(angle), -1.0).normalized() * 110.0
 
 
 func set_day_seconds(seconds: float) -> void:
@@ -157,13 +170,23 @@ func set_day_seconds(seconds: float) -> void:
 	_seconds = fposmod(seconds, DAY_LENGTH)
 	_night = smoothstep(540.0, 720.0, _seconds) - smoothstep(1080.0, DAY_LENGTH, _seconds)
 	_twilight = 4.0 * _night * (1.0 - _night)
-	var orbit := TAU * (_seconds + 45.0) / DAY_LENGTH
-	var direction := Vector3(0.74 * cos(orbit), 0.32 + 0.86 * sin(orbit), -1.0)
-	var phase := (_seconds - 900.0) * TAU / DAY_LENGTH
-	_moon.position = Vector3(sin(phase) - 0.25, 0.16 + 0.32*cos(phase), -1.0).normalized() * 110.0
+	var sun_phase := _seconds / 540.0
+	var moon_phase := (_seconds - 720.0) / 360.0
+	# At dusk the sun descends on the right while the moon rises on the left.
+	if _seconds >= 1080.0:
+		var dawn := inverse_lerp(1080.0, DAY_LENGTH, _seconds)
+		sun_phase = (dawn - 1.0) * 0.32
+		moon_phase = 1.0 + dawn * 0.32
+	elif _seconds >= 540.0 and _seconds < 720.0:
+		var dusk := inverse_lerp(540.0, 720.0, _seconds)
+		sun_phase = 1.0 + dusk * 0.32
+		moon_phase = (dusk - 1.0) * 0.32
+	_sun_art.position = _sky_arc(sun_phase)
+	_moon.position = _sky_arc(moon_phase)
+	_sun_art.visible = _night < 1.0
 	_moon.visible = _night > 0.0
 	_moon.modulate.a = _night
-	_sun_art.position = direction.normalized() * 105.0
+	var direction := _sun_art.position.lerp(_moon.position, _night).normalized()
 	direction.y = maxf(direction.y, 0.18)
 	_sun.basis = Basis.looking_at(-direction)
 	_apply_sun_energy()
