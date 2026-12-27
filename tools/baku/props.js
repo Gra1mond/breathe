@@ -5,6 +5,9 @@ for (const [key,name,hex,rough,metal] of [
   ['mint','Seafoam enamel','8BE1CE',.56,.12], ['coral','Oxide coral paint','DF7E71',.70,0],
   ['teal','Deep petrol paint','326369',.68,.08], ['bluegray','Blue-grey enamel','8EA4B0',.60,.08],
   ['pale','Warm zinc','E0E6E6',.53,.17], ['cedar','Warm composite decking','CAAB91',.83,0],
+  ['shopBody','Ochre storefront enamel','E5AA44',.72,0],
+  ['shopCrown','Pale gold sign enamel','F1D792',.68,0],
+  ['shopTrim','Dark ochre storefront trim','BE7933',.76,0],
   ['brick2','Sunlit clay','E9A288',.93,0],
   ['limestone','Warm sandstone','F5D1A3',.90,0], ['shadow','Plum facade recess','805664',.90,0],
   ['pane','Petrol window glass','5F9BAA',.55,.10], ['paneLit','Amber window glass','E1B379',.60,0],
@@ -59,6 +62,21 @@ export function kiosk(part) {
     f.push([0,1,3,2],[e,e+2,e+3,e+1]);
     mesh('Continuous canopy stripe',v,f,i%2?'cream':'coral');
   }
+}
+
+export function shopFacade() {
+  const ring=(name,profile,key)=>loft(name,profile.map(([z,r])=>[z,0,0,r,r]),48,key);
+  ring('Recessed plinth',[[0,.86],[.10,.86]],'uiInk');
+  ring('Tapered storefront shell',[[.06,.82],[.14,.88],[1.0,.95],[2.15,1.08],[2.36,1.10]],'shopBody');
+  ring('Lower ochre skirt',[[.085,.857],[.145,.885]],'shopTrim');
+  ring('Lower crown rim',[[2.35,1.26],[2.39,1.30]],'shopTrim');
+  ring('Round sign crown',[[2.385,1.25],[2.41,1.28],[2.78,1.28],[2.805,1.25]],'shopCrown');
+  ring('Upper crown rim',[[2.80,1.30],[2.84,1.26]],'shopTrim');
+  B('Silver window frame',[0,-.895,1.57],[1.42,.50,1.05],'pale',.022);
+  B('Dark closed glazing',[0,-1.145,1.57],[1.22,.035,.84],'uiInk',.006);
+  B('Silver center mullion',[0,-1.163,1.57],[.06,.04,.84],'pale',.006);
+  B('Ivory window sill',[0,-1.03,1.04],[1.49,.54,.11],'cream',.022);
+  B('Blank crown plaque',[0,-1.18,2.60],[1.48,.28,.24],'cream',.022);
 }
 
 export function bridge() {

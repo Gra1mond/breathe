@@ -1,7 +1,7 @@
 // Baku 0.7.5 — run in a fresh session with this directory as script root.
 // params.out is absolute; params.preview adds turnarounds; params.houseOnly exports the house and its editable scene.
 import { batch, vent } from './rooftop.js';
-import { bag, bridge, house, kiosk } from './props.js';
+import { bag, bridge, house, kiosk, shopFacade } from './props.js';
 
 const startup = {Camera:'CAMERA', Cube:'MESH', Light:'LIGHT'};
 const initial = Array.from(D.objects);
@@ -18,6 +18,7 @@ const assets = [
   ['kiosk',[['KioskBody',()=>kiosk('body')],['CanvasHem',()=>kiosk('hem'),[0,-.63,2.64]]],
     [0,.1,1.5], [2.55,5.0,2.03]],
   ['house',[['Fire-escape house',house]], [0,0,-8.45], [13,28,11]],
+  ['shop_facade', [['Barrel storefront', shopFacade]], [0,0,1.42], [2.6,5.0,2.4]],
   ['vent',[['Twin-stack roof ventilation',vent]]],
 ];
 const result={};
@@ -35,6 +36,8 @@ for(const [id, parts,target,offset] of assets) {
     throw new Error(`${id}: ${geometry.non_manifold_edges} non-manifold edges, ${geometry.degenerate_tris} degenerate triangles`);
   if(id==='house' && geometry.triangles>25000)
     throw new Error(`House exceeds 25000 triangles: ${geometry.triangles}`);
+  if(id==='shop_facade' && geometry.triangles>4000)
+    throw new Error(`Shop facade exceeds 4000 triangles: ${geometry.triangles}`);
   if(params.preview && target) {
     const view=(label,dx,dy,dz)=>({label,location:[target[0]+dx,target[1]+dy,target[2]+dz],target,lens:46});
     const [x,y,z]=offset;

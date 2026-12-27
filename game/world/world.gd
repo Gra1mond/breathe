@@ -4,6 +4,7 @@ const GUARD_BRONZE := preload("res://game/world/guard_bronze.svg")
 const GUARD_PEACH := preload("res://game/world/guard_peach.svg")
 const VENT := preload("res://game/models/vent.glb")
 const KIOSK := preload("res://game/models/kiosk.glb")
+const SHOP_FACADE := preload("res://game/models/shop_facade.glb")
 const BRIDGE := preload("res://game/models/bridge.glb")
 const HOUSE := preload("res://game/models/house.glb")
 const LED_TV := preload("res://game/models/led_tv.glb")
@@ -34,6 +35,7 @@ const WALL_TOP := 12.0
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
+const HOUSE_LIT_GLASS := &"Amber window glass"
 
 const INK := Color("3e4b5a")
 const CREAM := Color("f4e9d4")
@@ -70,6 +72,7 @@ var _street_lights: Array[ShaderMaterial] = []
 func _ready() -> void:
 	_build_roof()
 	_build_shop()
+	_build_shop_facade()
 	_build_air_board()
 	_build_bridge_panel()
 	var crossing_house := _build_crossing()
@@ -127,7 +130,7 @@ func _apply_air() -> void:
 	_sun.light_color = Color("f3e5d5").lerp(Color("adc3eb"), loss)
 	_environment.ambient_light_color = Color("e2e3ed").lerp(Color("aab6cf"), loss)
 	_environment.ambient_light_energy = lerpf(0.65, 0.33, loss)
-	_sky.sky_top_color = Color("7599b5").lerp(Color("586375"), loss)
+	_sky.sky_top_color = Color("819db0").lerp(Color("586375"), loss)
 	_sky.sky_horizon_color = Color("b3cbd3").lerp(Color("a1aab6"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
@@ -135,8 +138,8 @@ func _apply_air() -> void:
 	_environment.fog_density = lerpf(0.004, 0.017, loss)
 	for lights in _street_lights:
 		lights.set_shader_parameter(&"dimming", loss)
-	_sun_art.modulate = Color("dfd9cc").lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
-	var cloud_tint := Color("dce3ec").lerp(Color("a3acbf"), loss)
+	_sun_art.modulate = Color(0.87, 0.85, 0.80, 0.74).lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
+	var cloud_tint := Color("d7dde5").lerp(Color("a3acbf"), loss)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
 			cloud.modulate = cloud_tint
@@ -206,6 +209,23 @@ func _build_shop() -> void:
 	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
 	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
 	_add_guard(shop, 0.69, 0.08, GUARD_PEACH, 2.32)
+
+
+func _build_shop_facade() -> void:
+	var shop := _body(self, "ShopFacade", Vector3(-6.0, 0, -2.65))
+	shop.rotation.y = deg_to_rad(30.0)
+	var collider := CollisionShape3D.new()
+	var cylinder := CylinderShape3D.new()
+	cylinder.radius = 1.07
+	cylinder.height = 2.36
+	collider.shape = cylinder
+	collider.position.y = 1.18
+	shop.add_child(collider)
+	shop.add_child(SHOP_FACADE.instantiate())
+	const SIGN := "МАГАЗИН"
+	const FONT_SIZE := 72
+	var width := LETTER_FONT.get_string_size(SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("8F4D38"))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
@@ -436,6 +456,10 @@ func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[Stand
 				_house_materials[paint] = base
 				paint.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
 				paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				if source.resource_name == HOUSE_LIT_GLASS:
+					paint.emission_enabled = true
+					paint.emission = Color("FFD29A")
+					paint.emission_energy_multiplier = 0.55
 			model.set_surface_override_material(surface, paint)
 
 
@@ -466,6 +490,21 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "UpperRightPuff", CLOUD_PUFF, Vector3(42, 82, -151), 23.0)
 	_sky_sprite(far_clouds, "SouthWestPuff", CLOUD_PUFF, Vector3(-96, 43, 97), 32.0)
 	_sky_sprite(far_clouds, "SouthHighStreak", CLOUD_STREAK, Vector3(3, 63, 144), 33.0)
+
+	# Broad banks alternate with open patches at mid elevations and near the zenith.
+	_sky_sprite(far_clouds, "NorthBank", CLOUD_STREAK, Vector3(6, 78, -111), 72.0)
+	_sky_sprite(near_clouds, "NorthBankPuff", CLOUD_PUFF, Vector3(24, 54, -69), 35.0).flip_h = true
+	_sky_sprite(far_clouds, "EastBank", CLOUD_PUFF, Vector3(99, 98, -37), 79.0)
+	_sky_sprite(near_clouds, "EastUpperStreak", CLOUD_STREAK, Vector3(62, 83, -1), 35.0)
+	_sky_sprite(far_clouds, "SouthBank", CLOUD_STREAK, Vector3(35, 99, 91), 70.0).flip_h = true
+	_sky_sprite(near_clouds, "SouthBankPuff", CLOUD_PUFF, Vector3(12, 55, 60), 42.0)
+	_sky_sprite(far_clouds, "SouthUpperStreak", CLOUD_STREAK, Vector3(-51, 94, 112), 57.0)
+	_sky_sprite(far_clouds, "WestUpperStreak", CLOUD_STREAK, Vector3(-79, 99, 29), 52.0).flip_h = true
+	_sky_sprite(near_clouds, "WestUpperPuff", CLOUD_PUFF, Vector3(-65, 72, -20), 30.0)
+	_sky_sprite(far_clouds, "WestBank", CLOUD_STREAK, Vector3(-115, 83, -48), 62.0)
+	_sky_sprite(far_clouds, "ZenithBank", CLOUD_STREAK, Vector3(10, 137, -9), 98.0)
+	_sky_sprite(near_clouds, "ZenithPuff", CLOUD_PUFF, Vector3(-28, 96, 7), 44.0).flip_h = true
+	_sky_sprite(far_clouds, "ZenithSouthStreak", CLOUD_STREAK, Vector3(-5, 132, 44), 43.0)
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:

@@ -27,6 +27,7 @@ func _run() -> void:
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
 	await _case("Продавцы, прилавок, панель и нейтральное табло", _interactions)
+	await _case("Магазин непроходим и не принимает воздух", _closed_shop)
 	await _case("Ларьку, табло и краю моста хватает места в стартовом кадре", _start_view)
 	await _case("Процент на табло, переход от солнца к серому небу", _air)
 	await _case("Ветер шевелит ткань, не сдвигая цель продажи", _wind)
@@ -261,6 +262,19 @@ func _interactions() -> bool:
 		and _board_blocks_focus() \
 		and _focus(SPAWN + Vector3.UP * 1.65, Vector3(-2.65, 1.02, -2.36)) == "" \
 		and _focus(SPAWN + Vector3.UP * 1.65, Vector3(5.35, 1.48, -4.12)) == ""
+
+
+func _closed_shop() -> bool:
+	var eye := Vector3(-5, 1.65, -0.4)
+	var target := Vector3(-6, 1.65, -2.65)
+	var hit := _ray(eye, target, 1)
+	var sign := _find_label("МАГАЗИН")
+	return not hit.is_empty() and hit.collider is StaticBody3D and sign != null \
+		and hit.collider.is_ancestor_of(sign) and hit.collider.collision_layer == 1 \
+		and not hit.collider.has_meta("interaction") \
+		and eye.distance_squared_to(hit.position) < eye.distance_squared_to(target) \
+		and _focus(eye, target) == "" \
+		and not _walk_clear(Vector3(-5, 0.05, -0.4), Vector3(-6, 0.05, -2.65))
 
 
 func _board_blocks_focus() -> bool:
