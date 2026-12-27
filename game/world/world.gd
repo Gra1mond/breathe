@@ -78,6 +78,7 @@ var _sky: ProceduralSkyMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
 var _sun_art: Sprite3D
+var _moon: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
@@ -143,6 +144,12 @@ func _finish_crossing() -> void:
 	_bridge_readout.modulate = MINT
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.physical_keycode == KEY_N:
+		set_day_seconds(0.0 if _night >= 0.5 else 900.0)
+		get_viewport().set_input_as_handled()
+
+
 func set_day_seconds(seconds: float) -> void:
 	_light_tick = 0.0
 	_seconds = fposmod(seconds, DAY_LENGTH)
@@ -150,6 +157,10 @@ func set_day_seconds(seconds: float) -> void:
 	_twilight = 4.0 * _night * (1.0 - _night)
 	var orbit := TAU * (_seconds + 45.0) / DAY_LENGTH
 	var direction := Vector3(0.74 * cos(orbit), 0.32 + 0.86 * sin(orbit), -1.0)
+	var phase := (_seconds - 900.0) * TAU / DAY_LENGTH
+	_moon.position = Vector3(sin(phase) - 0.25, 0.16 + 0.32*cos(phase), -1.0).normalized() * 110.0
+	_moon.visible = _night > 0.0
+	_moon.modulate.a = _night
 	_sun_art.position = direction.normalized() * 105.0
 	direction.y = maxf(direction.y, 0.18)
 	_sun.basis = Basis.looking_at(-direction)
@@ -793,6 +804,8 @@ func _build_sky_art() -> void:
 	var sky_art := _group(self, "SkyIllustrations", Vector3.ZERO)
 	_sun_art = _sky_sprite(sky_art, "CartoonSun", SUN_ART, SUN_DIRECTION.normalized() * 105.0, 18.0)
 	_sun_art.render_priority = -1
+	_moon = _sky_sprite(sky_art, "Moon", preload("res://game/world/moon.svg"), Vector3.ZERO, 36.0)
+	_moon.render_priority = -2
 	# Two distances and angular speeds give the sky subtle parallax without crossing the playable roof.
 	var near_clouds := _group(sky_art, "NearClouds", Vector3.ZERO)
 	var far_clouds := _group(sky_art, "FarClouds", Vector3.ZERO)

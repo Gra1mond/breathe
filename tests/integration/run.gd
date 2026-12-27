@@ -60,6 +60,13 @@ func _run() -> void:
 	main = Main.instantiate()
 	root.add_child(main)
 	await _ticks(5)
+	_key(KEY_N, true)
+	_key(KEY_N, false)
+	var moon := main.world.get_node_or_null("SkyIllustrations/Moon") as Sprite3D
+	_check(moon != null and moon.visible and moon.modulate.a > 0.9, "N включает ночь с луной")
+	_key(KEY_N, true)
+	_key(KEY_N, false)
+	_check(moon != null and not moon.visible, "Повторное N возвращает день")
 	if not main.has_node("Player/Camera/Hands") or not main.has_node("Hud"):
 		push_error("Нет вида от первого лица с руками и инвентарём")
 		quit(1)
