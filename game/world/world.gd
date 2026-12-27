@@ -94,6 +94,7 @@ func _ready() -> void:
 	var crossing_house := _build_crossing()
 	_build_city(crossing_house)
 	_build_vents()
+	_build_stack()
 	_build_light()
 	_build_sky_art()
 	for point in [Vector3(-2.65, 2.45, -2.5), Vector3(5, 2.2, -3.4), Vector3(-5.4, 2.6, -1.5)]:
@@ -660,6 +661,14 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "ZenithBank", CLOUD_STREAK, Vector3(10, 137, -9), 98.0)
 	_sky_sprite(near_clouds, "ZenithPuff", CLOUD_PUFF, Vector3(-28, 96, 7), 44.0).flip_h = true
 	_sky_sprite(far_clouds, "ZenithSouthStreak", CLOUD_STREAK, Vector3(-5, 132, 44), 43.0)
+	# Group broad banks at different altitudes, leaving clear gaps for the sun.
+	for i in 13:
+		var angle := TAU * i / 13.0
+		var point := Vector3(cos(angle)*101.0, 46.0 + 16.0*sin(i*2.7), sin(angle)*101.0)
+		var bank := _sky_sprite(far_clouds, "Cumulus", CLOUD_PUFF, point, 54.0 + 12.0*cos(i*1.9))
+		bank.flip_h = i % 2 == 0
+		bank.scale.y = 1.13 + 0.22*sin(i)
+	_sky_sprite(near_clouds, "StackBank", CLOUD_PUFF, Vector3(12,86,-6), 82.0)
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
@@ -708,6 +717,31 @@ func _build_light() -> void:
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 24.0
 	add_child(_sun)
+
+
+func _build_stack() -> void:
+	var stack := _body(self, "AirStack", Vector3(7.04, 0, -2.29))
+	_shape(stack, Vector3(0, 1.65, 0), Vector3(1.21, 3.3, 1.21))
+	_box(stack, Vector3(0, 0.21, 0), Vector3(1.41, 0.42, 1.41), INK)
+	var shaft := CylinderMesh.new()
+	shaft.radial_segments = 24
+	shaft.top_radius = 0.39
+	shaft.bottom_radius = 0.56
+	shaft.height = 65.0
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/world/stack.gdshader")
+	shaft.material = paint
+	_add_street_mesh(stack, shaft, Vector3(0,32.6,0))
+	for level: float in [0.46, 0.65, 2.8, 5.8, 8.8, 11.8, 14.8, 17.8]:
+		var collar := CylinderMesh.new()
+		collar.height = 0.135
+		collar.top_radius = 0.62 - level * 0.003
+		collar.bottom_radius = collar.top_radius
+		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK)
+	for x: float in [-0.185,0.185]:
+		_box(stack, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE)
+	for i in 32:
+		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE)
 
 
 func _build_vents() -> void:
