@@ -273,7 +273,7 @@ func _build_shop() -> void:
 	var model := KIOSK.instantiate() as Node3D
 	shop.add_child(model)
 	_awning_hem = model.get_node("CanvasHem") as Node3D
-	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.458), 64, 0.0035, CREAM)
+	_neon(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.485), 2.64, Color("20ffd2"))
 	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
 	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
 	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
@@ -291,10 +291,7 @@ func _build_shop_facade() -> void:
 	collider.position.y = 1.18
 	shop.add_child(collider)
 	shop.add_child(SHOP_FACADE.instantiate())
-	const SIGN := "МАГАЗИН"
-	const FONT_SIZE := 72
-	var width := LETTER_FONT.get_string_size(SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("794e42"))
+	_neon(shop, "МАГАЗИН", Vector3(0, 2.60, 1.347), 1.71, Color("ff513d"))
 	_letter(shop, "ЗАКРЫТО", Vector3(0, 1.56, 1.244), 54, 0.00220, INK)
 
 
@@ -817,3 +814,31 @@ func _mesh(parent: Node3D, geometry: Mesh, at: Vector3, size: Vector3, color: Co
 	model.material_override = _material(color)
 	parent.add_child(model)
 	return model
+
+
+func _neon(parent: Node3D, words: String, at: Vector3, width: float, hue: Color) -> void:
+	var plate := _group(parent, "Neon", at)
+	var height := 0.37 if width < 2 else 0.43
+	_box(plate, Vector3.ZERO, Vector3(width, height, 0.068), Color("182236"))
+	for side: float in [-1, 1]:
+		_box(plate, Vector3(0, side * height * 0.49, 0.032), Vector3(width, 0.025, 0.038), EDGE)
+		_box(plate, Vector3(side * (width * 0.5 - 0.024), 0, 0.035), Vector3(0.048,height,0.04), EDGE)
+		for y: float in [-0.105, 0.105]:
+			_box(plate, Vector3(side * (width * 0.5 - 0.024), y, 0.059), Vector3.ONE * 0.018, INK)
+	var pixel := (width - 0.22) / LETTER_FONT.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x
+	for layer in 4:
+		var tint := hue
+		tint.a = [0.10, 0.22, 0.94, 1.0][layer]
+		if layer == 3:
+			tint = hue.lerp(Color.WHITE, 0.62)
+		var lettering := _letter(plate, words, Vector3(0, 0.005, 0.041 + layer * 0.006), 96, pixel, tint)
+		lettering.outline_size = [24, 13, 5, 0][layer]
+		lettering.outline_modulate = tint
+		lettering.render_priority = layer * 2 + 1
+		lettering.outline_render_priority = layer * 2
+	var light := OmniLight3D.new()
+	light.light_color = hue
+	light.light_energy = 0.68
+	light.omni_range = 1.05
+	light.position.z = 0.25
+	plate.add_child(light)
