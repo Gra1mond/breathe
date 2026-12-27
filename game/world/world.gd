@@ -67,6 +67,8 @@ var _bridge_readout: Label3D
 var _wind_time := 0.0
 var _seconds := 0.0
 var _light_tick := 0.0
+var _stack_paints: Array[ShaderMaterial] = []
+var _pulses: Array[Node3D] = []
 var _night := 0.0
 var _twilight := 0.0
 var _roadbed := ShaderMaterial.new()
@@ -213,6 +215,8 @@ func _apply_air() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _pulses.is_empty():
+		_update_pressure()
 	_light_tick += delta
 	if _light_tick >= 0.1:
 		set_day_seconds(_seconds + _light_tick)
@@ -893,8 +897,32 @@ func dispatch_air(revenue: float) -> void:
 	var pulse := preload("res://game/world/air_pulse.gd").new()
 	pulse.name = "AirPulse"
 	$AirStack.add_child(pulse, true)
+	_pulses.append(pulse)
+	pulse.tree_exiting.connect(_pulses.erase.bind(pulse))
 	var intake: Vector3 = $AirKiosk.to_global(Vector3(0.93, 1.28, 0.08))
 	pulse.launch($AirStack.to_local(intake), revenue / preload("res://game/core/balance.gd").BAG_PRICE)
+
+
+func _update_pressure() -> void:
+	# Several inventory slots can be sold before the first pulse reaches the cloud.
+	var waves := PackedVector2Array()
+	for pulse in _pulses:
+		if pulse.pressure.y > 0.0 and waves.size() < 8:
+			waves.append(pulse.pressure)
+	var count := waves.size()
+	waves.resize(8)
+	for paint in _stack_paints:
+		paint.set_shader_parameter("wave_count", count)
+		paint.set_shader_parameter("waves", waves)
+
+
+func _stack_paint(stack: Node3D, tint: Color) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/world/stack.gdshader")
+	paint.set_shader_parameter("axis", Vector2(stack.global_position.x, stack.global_position.z))
+	paint.set_shader_parameter("tint", tint)
+	_stack_paints.append(paint)
+	return paint
 
 
 func _build_stack() -> void:
@@ -906,20 +934,29 @@ func _build_stack() -> void:
 	shaft.top_radius = 0.39
 	shaft.bottom_radius = 0.56
 	shaft.height = 65.0
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/world/stack.gdshader")
-	shaft.material = paint
-	_add_street_mesh(stack, shaft, Vector3(0,32.6,0))
+	shaft.rings = 325
+	shaft.material = _stack_paint(stack, Color.TRANSPARENT)
+	var tube := MeshInstance3D.new()
+	tube.name = "Shaft"
+	tube.mesh = shaft
+	tube.position.y = 32.6
+	tube.extra_cull_margin = 0.5
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stack.add_child(tube)
+	var metal := _stack_paint(stack, INK)
+	var chrome := _stack_paint(stack, EDGE)
 	for level: float in [0.46, 0.65, 2.8, 5.8, 8.8, 11.8, 14.8, 17.8]:
 		var collar := CylinderMesh.new()
 		collar.height = 0.135
 		collar.top_radius = 0.62 - level * 0.003
 		collar.bottom_radius = collar.top_radius
-		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK)
+		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK).material_override = metal
+	var upright := BoxMesh.new()
+	upright.subdivide_height = 64
 	for x: float in [-0.185,0.185]:
-		_box(stack, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE)
+		_mesh(stack, upright, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE).material_override = chrome
 	for i in 32:
-		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE)
+		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE).material_override = chrome
 
 
 func _build_vents() -> void:

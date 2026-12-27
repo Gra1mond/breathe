@@ -107,7 +107,16 @@ func _run() -> void:
 	_check(main.state.bridge_open and main.state.money == 0.0, "Покупка за заработанные деньги")
 	await _press_e()
 	_check(main.state.bridge_open and main.state.money == 0.0, "Нет повторной оплаты")
-	await _ticks(390)
+	await _ticks(90)
+	var shaft := stack.get_node_or_null("Shaft") as MeshInstance3D
+	if shaft == null:
+		_check(false, "У трубы нет деформируемого ствола")
+	else:
+		var paint := shaft.mesh.material as ShaderMaterial
+		_check(paint.get_shader_parameter("wave_count") > 0, "При продаже стенки трубы расширяются")
+	await _ticks(300)
+	if shaft != null:
+		_check(shaft.mesh.material.get_shader_parameter("wave_count") == 0, "После выброса труба сужается")
 	_check(not stack.has_node("AirPulse"), "Выброс завершается")
 	print("integration: ошибок: ", failures)
 	quit(1 if failures else 0)

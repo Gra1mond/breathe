@@ -5,6 +5,7 @@ const DELAY := 0.86
 const ASCENT := 3.47
 const FINISH := DELAY + ASCENT + 1.65
 
+var pressure := Vector2.ZERO
 var _elapsed := 0.0
 var _intake: Vector3
 var _strength: float
@@ -58,6 +59,8 @@ func _process(delta: float) -> void:
 		return
 	var t := clampf((_elapsed - DELAY) / ASCENT, 0, 1)
 	var height := 0.58 + 28.0 * (0.32*t + 0.68*t*t)
+	var envelope := smoothstep(0.0,0.07,t) * (1.0 - smoothstep(0.84,1.0,t))
+	pressure = Vector2(height, envelope * _strength)
 	var charging := _elapsed < DELAY
 	_lamp.position = _intake + Vector3.UP*0.22 if charging else Vector3.UP*height
 	_lamp.omni_range = 1.28 if charging else 2.85
@@ -67,7 +70,8 @@ func _process(delta: float) -> void:
 		var y := height - i * (0.3 + t*0.62)
 		band.visible = not charging and y > 0.43 and t < 1.0
 		band.position.y = y
-		band.scale = Vector3(1.0, 2.8 - i*0.74, 1.0)
+		var radius := 1.0 + pressure.y * 0.47 * (1.0 - smoothstep(0.0,1.65,height-y))
+		band.scale = Vector3(radius, 2.8 - i*0.74, radius)
 		var paint := band.material_override as StandardMaterial3D
 		paint.albedo_color.a = maxf(0, 1.0 - i*0.19 - smoothstep(0.76,1.0,t))
 	for i in _wisps.size():
