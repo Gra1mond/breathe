@@ -888,6 +888,14 @@ func _build_light() -> void:
 	add_child(_sun)
 
 
+func dispatch_air(revenue: float) -> void:
+	var pulse := preload("res://game/world/air_pulse.gd").new()
+	pulse.name = "AirPulse"
+	$AirStack.add_child(pulse, true)
+	var intake: Vector3 = $AirKiosk.to_global(Vector3(0.93, 1.28, 0.08))
+	pulse.launch($AirStack.to_local(intake), revenue / preload("res://game/core/balance.gd").BAG_PRICE)
+
+
 func _build_stack() -> void:
 	var stack := _body(self, "AirStack", Vector3(7.04, 0, -2.29))
 	_shape(stack, Vector3(0, 1.65, 0), Vector3(1.21, 3.3, 1.21))
