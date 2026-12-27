@@ -154,5 +154,5 @@ func _look_over_rail(delta: float) -> void:
 	var lean := smoothstep(0.52, 0.83, -forward.y)
 	var outward := Vector2(smoothstep(6.7, 7.45, position.x), smoothstep(4.3, 5.04, position.z))
 	var view := Vector2(forward.x, forward.z).normalized()
-	var offset := outward * Vector2(maxf(view.x, 0), maxf(view.y, 0)) * lean * 0.76
+	var offset := outward * Vector2(maxf(view.x, 0), maxf(view.y, 0)) * lean * 0.28
 	_camera.position = _camera.position.lerp(Vector3(offset.x, 1.65, offset.y), 1.0 - exp(-12.0 * delta))

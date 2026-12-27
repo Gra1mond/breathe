@@ -60,6 +60,24 @@ func _run() -> void:
 	main = Main.instantiate()
 	root.add_child(main)
 	await _ticks(5)
+	var camera := main.player.get_node("Camera") as Camera3D
+	for start: Vector3 in [Vector3(3,0.02,4), Vector3(6,0.02,2), Vector3(-6,0.02,2), Vector3(4.2,0.02,-3)]:
+		var action := "move_back"
+		if start.x == 6 or start.x == -6:
+			action = "move_right" if start.x > 0 else "move_left"
+		elif start.z < 0:
+			action = "move_forward"
+		main.player.position = start
+		camera.rotation = Vector3.ZERO
+		Input.action_press("sprint")
+		Input.action_press(action)
+		await _ticks(36)
+		Input.action_release(action)
+		Input.action_release("sprint")
+		var pos: Vector3 = main.player.position
+		_check(absf(pos.x) < 7.47 and pos.z < 5.07 and pos.z > -4.27 and pos.y >= -0.02, "Ограждение останавливает бег " + action)
+	main.player.position = Vector3(0,0.05,4)
+	await _ticks(5)
 	if not main.has_node("Player/Camera/Hands") or not main.has_node("Hud"):
 		push_error("Нет вида от первого лица с руками и инвентарём")
 		quit(1)

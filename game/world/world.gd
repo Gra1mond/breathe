@@ -262,7 +262,7 @@ func _build_roof() -> void:
 			Vector3(0.46, 0.006, 0.073), CREAM)
 		chevron.rotation.y = -side * 0.48
 	_gate = _body(roof, "Gate", Vector3(BRIDGE_X, 0, ROOF_EDGE + 0.1))
-	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.15))
+	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.22))
 	_gate_art = _group(_gate, "GateArt", Vector3.ZERO)
 	_box(_gate_art, Vector3(0, 0.53, 0), Vector3(BRIDGE_WIDTH, 0.42, 0.14), INK)
 	_box(_gate_art, Vector3(0, 0.76, 0), Vector3(BRIDGE_WIDTH, 0.075, 0.19), CORAL)
@@ -964,7 +964,7 @@ func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> Sta
 	var body := _body(parent, "Guardrail", at)
 	if sideways:
 		body.rotation.y = PI * 0.5
-	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.13))
+	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.22))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
 	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)
 	_box(body, Vector3(0, 0.57, 0), Vector3(length, 0.05, 0.055), INK)
