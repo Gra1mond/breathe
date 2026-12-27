@@ -124,8 +124,16 @@ func _mouse_looks_only_while_captured() -> bool:
 	await _step()
 	_mouse_motion(Vector2(100, -50))
 	await _step()
-	_expect(_player.rotation.y < 0.0 and camera.rotation.x > 0.0 and _player.rotation.x == 0.0,
-		"мышь поворачивает корпус вправо, а камеру вверх без наклона корпуса")
+	_expect(camera.global_basis.z.x < 0.0 and camera.global_basis.z.y < 0.0,
+		"мышь поворачивает взгляд вправо и вверх")
+	_key(KEY_W, true)
+	await _step()
+	var forward := -camera.global_basis.z
+	var flat_forward := Vector2(forward.x, forward.z).normalized()
+	var walk := Vector2(_player.velocity.x, _player.velocity.z)
+	_expect(is_equal_approx(walk.length(), 3.5) and walk.normalized().is_equal_approx(flat_forward),
+		"ходьба следует за поворотом камеры, но наклон взгляда не замедляет её")
+	_key(KEY_W, false)
 	_key(KEY_ESCAPE, true)
 	_key(KEY_ESCAPE, false)
 	var released_view := camera.global_basis

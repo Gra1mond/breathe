@@ -142,7 +142,7 @@ func _bridge() -> bool:
 	_world.call("open_bridge")
 	await create_timer(0.8).timeout
 	await physics_frame
-	if not _walk_clear(start, finish):
+	if not _walk_clear(start, finish) or _find_label("ПРОХОД ОТКРЫТ") == null:
 		return false
 	for z in [-4.85, -5.5, -6.6, -7.6, -8.35, -8.45]:
 		if not _has_floor(Vector3(4.2, 0.05, z)):

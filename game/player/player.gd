@@ -49,7 +49,8 @@ func _input(event: InputEvent) -> void:
 		_set_mouse_capture(true)
 	elif event is InputEventMouseMotion and _mouse_captured:
 		var look: Vector2 = event.screen_relative * LOOK_RADIANS_PER_PIXEL
-		rotation.y = wrapf(rotation.y - look.x, -PI, PI)
+		# Inherit interpolated walking from the body, but apply mouse rotation immediately.
+		_camera.rotation.y = wrapf(_camera.rotation.y - look.x, -PI, PI)
 		_camera.rotation.x = clampf(_camera.rotation.x - look.y, -PITCH_LIMIT, PITCH_LIMIT)
 	elif event.is_action_pressed(&"interact"):
 		# Сохраняем направление до следующих событий мыши. Луч проверяем в физике.
@@ -119,7 +120,7 @@ func _interact(delta: float, sprinting: bool) -> bool:
 
 func _move(delta: float, speed: float) -> void:
 	var axes := Input.get_vector(&"move_left", &"move_right", &"move_forward", &"move_back")
-	var direction := global_basis * Vector3(axes.x, 0.0, axes.y)
+	var direction := global_basis * Vector3(axes.x, 0.0, axes.y).rotated(Vector3.UP, _camera.rotation.y)
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
 	if not is_on_floor():
