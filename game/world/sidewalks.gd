@@ -61,6 +61,7 @@ func build(streets: Node3D, surface: float) -> void:
 	_glass.shader = SURFACE_SHADER
 	_glass.set_shader_parameter("lamp_glass", true)
 	_people_paint.shader = WALKER_SHADER
+	_people_paint.render_priority = 4
 	_glow.shader = LAMP_GLOW
 	_halo.size = Vector2(1.05, 0.86)
 	set_lighting(0.0, 0.0)
@@ -213,22 +214,35 @@ func _add_walkers(span: Vector2, street_z: float, side: float, rng: RandomNumber
 
 
 func _build_crowd() -> void:
-	var plane := QuadMesh.new()
-	plane.size = Vector2(1.03, 1.75)
-	plane.center_offset.y = 0.875
+	# One shared mesh, tilted partway toward the roof to keep its silhouette at steep angles.
+	var head := SphereMesh.new()
+	head.radius = 0.39
+	head.height = 0.78
+	head.radial_segments = 16
+	head.rings = 9
+	var cloak := CylinderMesh.new()
+	cloak.top_radius = 0.245
+	cloak.bottom_radius = 0.448
+	cloak.height = 0.985
+	cloak.radial_segments = 20
+	cloak.rings = 1
+	var parts := SurfaceTool.new()
+	parts.begin(Mesh.PRIMITIVE_TRIANGLES)
+	parts.append_from(cloak, 0, Transform3D(Basis.IDENTITY, Vector3.UP * 0.50))
+	parts.append_from(head, 0, Transform3D(Basis.IDENTITY, Vector3.UP * 1.24))
 	var crowd_node := MultiMeshInstance3D.new()
 	crowd_node.name = "Pedestrians"
 	crowd_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	crowd_node.material_override = _people_paint
 	_crowd = MultiMesh.new()
-	_crowd.mesh = plane
+	_crowd.mesh = parts.commit()
 	_crowd.transform_format = MultiMesh.TRANSFORM_3D
 	_crowd.instance_count = _walkers.size()
 	_poses.resize(12 * _walkers.size())
 	for i in _walkers.size():
 		for diagonal in [0,5,10]:
 			_poses[i * 12 + diagonal] = _walkers[i].size
-	# The shader turns the paper silhouettes toward the camera about their feet.
+	# Cover the full motion, including the hover at either end of the pavement.
 	_crowd.custom_aabb = AABB(Vector3(-34.0, -0.2, -48.0), Vector3(68.0, 3.0, 69.0))
 	crowd_node.multimesh = _crowd
 	add_child(crowd_node)
