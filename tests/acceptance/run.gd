@@ -81,7 +81,7 @@ func _route() -> bool:
 	var bag: Node2D = main.hands.get_node("Overlay/Artwork/Bag")
 	var gate: Node3D = main.world.get_node("Roof/Gate")
 	var board: Label3D
-	for label: Label3D in main.world.get_node("AirBoard").find_children("*", "Label3D", false, false):
+	for label: Label3D in main.world.get_node("AirBoard").find_children("*", "Label3D", true, false):
 		if label.text == "100.00%":
 			board = label
 	_check(board != null, "На отдельной стойке видно 100%")

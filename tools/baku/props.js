@@ -1,0 +1,231 @@
+import { ball, block, cylinder, loft, material, mesh, plate, tube } from './rooftop.js';
+
+for (const [key,name,hex,rough,metal] of [
+  ['uiInk','Indigo trim','29364C',.76,0], ['cream','Canvas ivory','FFF2D9',.88,0],
+  ['mint','Seafoam enamel','8BE1CE',.56,.12], ['coral','Oxide coral paint','DF7E71',.70,0],
+  ['teal','Deep petrol paint','326369',.68,.08], ['bluegray','Blue-grey enamel','8EA4B0',.60,.08],
+  ['pale','Warm zinc','E0E6E6',.53,.17], ['cedar','Warm composite decking','CAAB91',.83,0],
+  ['brick2','Sunlit clay','E9A288',.93,0],
+  ['limestone','Warm sandstone','F5D1A3',.90,0], ['shadow','Plum facade recess','805664',.90,0],
+  ['pane','Petrol window glass','5F9BAA',.55,.10], ['paneLit','Amber window glass','E1B379',.60,0],
+  ['glint','Painted blue reflections','A9CFD0',.72,0], ['clayDark','Clay in shadow','BF6A61',.92,0],
+  ['foliage','Dusty jade leaves','588D72',.88,0], ['foliageLight','Sunlit jade leaves','8CB885',.88,0],
+  ['film','Sea-glass pouch film','90E0D9',.31,0], ['seal','Deep aqua welded tape','288D91',.53,0],
+  ['gusset','Aqua fold tint','5EBABD',.56,0], ['filmLight','Soft film reflection','D9FFF3',.45,0],
+  ['zip','Butter-yellow resealable strip','F4CE70',.51,0],
+  ['roseWall','Pink stucco','EF988D',.91,0], ['roseStone','Peach plaster bands','FAC3A7',.92,0],
+  ['roseRecess','Terracotta stucco shadow','C76366',.94,0], ['roseDeck','Warm mauve rooftop','D68986',.92,0],
+  ['mintWall','Seafoam stucco','94C7B5',.91,0], ['mintStone','Pale sage stone','C3DFC0',.92,0],
+  ['mintRecess','Deep sage stucco shadow','639D94',.94,0], ['mintDeck','Dusty blue rooftop','83A9AF',.92,0],
+  ['goldWall','Apricot stucco','ECA678',.91,0], ['goldStone','Peach stonework','F8BD8D',.92,0],
+  ['goldRecess','Baked clay stucco shadow','C9755F',.94,0], ['goldDeck','Warm amber rooftop','E4A287',.92,0],
+]) material(key,name,hex,rough,metal);
+
+const B = block;
+const beam=(name,a,b,w,key)=>tube(name,[a,b],w/Math.SQRT2,key,4);
+
+export function kiosk(part) {
+  const profile=[[-.98,3.04],[-.70,3.025],[-.38,2.978],[-.06,2.898],[.26,2.787],[.63,2.64]];
+  if(part==='hem') {
+    for(let i=0;i<10;i++) {
+      const x=(i-4.5)*.34,key=i%2?'cream':'coral';
+      B('Hanging canvas stripe',[x,0,-.045],[.339,.028,.093],key,.011);
+      ball('Soft scallop',[x,0,-.084],[.169,.017,.059],key,0,12);
+    }
+    return;
+  }
+  B('Counter cabinet',[0,-.04,.475],[3.15,.73,.95],'teal',.048);
+  B('Recessed toe kick',[0,-.05,.095],[3.19,.78,.19],'uiInk',.022);
+  B('Ivory rounded counter',[0,-.05,1.13],[3.28,.82,.14],'cream',.049);
+  B('Enamel edge under worktop',[0,-.047,1.015],[3.17,.80,.064],'coral',.022);
+  B('Recessed sign panel',[0,-.428,.62],[2.50,.052,.355],'uiInk',.015,0,0,1);
+  for(const s of [-1,1]) {
+    B('Counter corner rail',[s*1.466,-.405,.518],[.115,.072,.84],'bluegray',.023);
+    B('Side return',[s*1.518,.49,.467],[.134,.994,.934],'teal',.031);
+    B('Back upright',[s*1.52,.945,1.55],[.135,.143,3.10],'uiInk',.026);
+    B('Canopy side tube',[s*1.52,.24,2.76],[.085,1.47,.073],'uiInk',.022,.234);
+    beam('Canopy brace',[s*1.52,.945,2.34],[s*1.52,.55,2.79],.084,'bluegray');
+  }
+  B('Rear counter wall',[0,.91,.47],[3.15,.14,.94],'teal',.026);
+  B('Canopy front roll',[0,-.63,2.627],[3.40,.080,.058],'uiInk',.024);
+  for(let i=0;i<10;i++) {
+    const l=-1.70+i*.34,r=l+.337,v=[],f=[];
+    for(const [y,z] of profile) v.push([l,-y,z],[r,-y,z],[l,-y,z-.027],[r,-y,z-.027]);
+    for(let j=0;j<profile.length-1;j++) {
+      const k=4*j;
+      f.push([k,k+4,k+5,k+1],[k+2,k+3,k+7,k+6],[k,k+2,k+6,k+4],[k+1,k+5,k+7,k+3]);
+    }
+    const e=v.length-4;
+    f.push([0,1,3,2],[e,e+2,e+3,e+1]);
+    mesh('Continuous canopy stripe',v,f,i%2?'cream':'coral');
+  }
+}
+
+export function bridge() {
+  B('Rounded chassis',[0,0,-.125],[1.80,3.68,.204],'teal',.046);
+  for(let n=0;n<12;n++) {
+    const y=(n-5.5)*3.68/12;
+    B('Replaceable ribbed tread',[0,y,-.029],[1.57,.285,.058],n%2?'cedar':'cream',.013);
+    B('Grip groove',[0,y+.055,-.003],[1.48,.011,.006],'cedar',.002);
+  }
+  for(const s of [-1,1]) {
+    B('Rolled side stringer',[s*.852,0,-.025],[.096,3.66,.089],'mint',.023);
+    B('Recessed travel channel',[s*.80,0,-.145],[.205,3.51,.10],'uiInk',.021);
+    for(const y of [-1.67,-.84,0,.84,1.67]) cylinder('Recessed fastener',[s*.849,y,.020],.016,.005,'bluegray',false,8);
+  }
+  for (const y of [-1.79,1.79]) B('Chamfered landing nose',[0,y,-.043],[1.72,.098,.074],'coral',.024);
+}
+
+export function bag(fill = 1) {
+  // Each state has the same mouth and bottom seam; only the film between them expands.
+  const rows = [
+    [0,.104,.009,0], [.010,.132,.012,0], [.025,.146,.015,.23], [.062,.149,.014,.69],
+    [.125,.150,.012,1], [.180,.150,.011,.86], [.218,.148,.010,.46],
+    [.239,.146,.010,.11], [.249,.146,.009,0],
+  ].map(([z,w,d,volume])=>[z,0,0,w+volume*.029*fill,d+volume*.089*fill]);
+  const height = .249;
+  const profile = (x,d,z)=>{
+    const edge = Math.min(1, Math.abs(x)/.16);
+    const fold = Math.sin(78*x+z*38) + .42*Math.sin(143*x-z*58);
+    const envelope=Math.sin(Math.PI*z/height);
+    return d*(1+(.12+.19*edge)*(1-fill*.79)*fold*envelope)
+      + .0035*(1-fill)*Math.sin(51*x+z*24)*envelope;
+  };
+  const body = loft('Soft welded film',rows,48,'film',.62,profile);
+  const mat = body.data.materials[0];
+  mat.diffuse_color[3]=.58;
+  mat.node_tree.nodes.get('Principled BSDF').inputs.get('Alpha').default_value=.58;
+  mat.surface_render_method='BLENDED';
+  B('Reinforced mouth',[0,0,.249],[.311,.028,.021],'seal',.007);
+  B('Yellow press seal',[0,-.016,.250],[.287,.007,.009],'zip',.003);
+  for(const s of [-1,1]) {
+    tube('Folded side seam',rows.slice(1).map(([z,x,,w,d])=>
+      [x+s*w*.976,profile(s*w*.976,-d*.31,z),z]),.0032,'seal',8);
+    const fold = rows.slice(2,7).map(([z,x,,w,d])=>
+      [x+s*w*.82,profile(s*w*.82,-d*.68,z)-.001,z]);
+    tube('Gusset crease',fold,[.0008,.0022,.0028,.002,.0008],'gusset',8);
+  }
+  tube('Lower welded seam',[[-.13,-.012,.012],[-.087,-.016,.007],[0,-.017,.006],
+    [.087,-.016,.007],[.13,-.012,.012]],.0035,'seal',8);
+  const highlight = rows.slice(3,7).map(([z,,,w,d],i)=>{
+    const x=-w*[.53,.49,.32,.16][i];
+    return [x,profile(x,-d*[.86,.92,.97,.99][i],z)-.0025,z];
+  });
+  tube('Soft curved film reflection',highlight,[.001,.0045,.004,.001],'filmLight',8,.60);
+}
+
+// Top plane z = 0; entrance and +Z-facing facade in Godot are on the -Y side here.
+export function house() {
+  const stone='goldStone';
+  B('Rounded stucco walls',[0,0,-9.05],[6.30,4.68,17.04],'goldWall',.19,0,0,3);
+  B('Rusticated base',[0,0,-16.33],[6.40,4.78,2.55],stone,.10);
+  B('Stone footing',[0,0,-17.68],[6.49,4.89,.26],'limestone',.055);
+  B('Plum cornice shadow',[0,0,-.66],[6.44,4.84,.22],'shadow',.06);
+  B('Oversize sandstone cornice',[0,0,-.409],[6.75,5.10,.42],'limestone',.13,0,0,3);
+  B('Petrol drip edge',[0,0,-.224],[6.66,5.02,.089],'teal',.028);
+  B('Rounded roof membrane',[0,0,-.099],[6.60,5,.198],'goldDeck',.055);
+  for(const s of [-1,1]) {
+    B('Seamed roof brush strip',[s*2.11,0,-.005],[.036,4.65,.010],'brick2',.003);
+    B('Side roof coping',[s*3.19,0,.068],[.20,4.86,.136],'limestone',.035);
+  }
+  B('Rear roof coping',[0,2.394,.068],[6.46,.19,.136],'limestone',.035);
+  B('Front coping left of landing',[-2.45,-2.394,.068],[1.50,.19,.136],'limestone',.035);
+  B('Front coping right of landing',[1.65,-2.394,.068],[3.10,.19,.136],'limestone',.035);
+  // One-segment chamfers for repeated facade profiles; rounder edges at hand scale only.
+  const trim=(name,at,size,key)=>B(name,at,size,key,Math.min(.011,...size.map(v=>v*.24)),0,0,1);
+  const face=(name,side,u,z,w,h,d,key,offset=0,detail=trim)=>{
+    if(side%2===0) return detail(name,[u,(side===0?-1:1)*(2.34+d/2+offset),z],[w,d,h],key);
+    return detail(name,[(side===1?1:-1)*(3.15+d/2+offset),u,z],[d,w,h],key);
+  };
+  const front=(name,x,z,w,h,d,key,offset=0)=>face(name,0,x,z,w,h,d,key,offset);
+  const flat=(name,at,size,key)=>B(name,at,size,key,0);
+  function windowShape(name,side,u,z,w,h,out,depth,key) {
+    const profile=[[-w/2,-h/2],[w/2,-h/2]];
+    for(let i=0;i<=8;i++) {
+      const angle=Math.PI*i/8;
+      profile.push([w*.5*Math.cos(angle),h*(.14+.36*Math.sin(angle))]);
+    }
+    const normal=[[0,-1],[1,0],[0,1],[-1,0]][side];
+    const tangent=[-normal[1],normal[0]], wall=side%2?3.15:2.34;
+    const ob=plate(name,profile.map(([x,y])=>[u+x,-wall-out,z+y]),depth,key);
+    ob.rotation_euler[2]=Math.atan2(tangent[1],tangent[0]);
+  }
+  for(let side=0;side<4;side++) {
+    const width=side%2?4.68:6.30,bays=side%2?2:3;
+    face('Upper frieze',side,0,-.89,width-.38,.29,.051,'goldRecess');
+    for(let i=0;i<(side%2?7:9);i++) {
+      const u=(i-(side%2?3:4))*(side%2?.59:.66);
+      face('Oversize cornice bracket',side,u,-.751,.215,.251,.19,'limestone',.018);
+    }
+    for(let floor=0;floor<6;floor++) {
+      const z=-1.83-floor*2.25;
+      if(floor===1 || floor===4) face('Sandstone belt',side,0,z-1.04,width+.12,.145,.080,'limestone');
+      for(let bay=0;bay<bays;bay++) {
+        const x=(bay-(bays-1)/2)*width*.253;
+        const lit=(floor+2*bay+side)%5===0, top=floor===0;
+        const w=top?1.28:1.14, h=top?1.61:1.48;
+        windowShape('Deep rounded arch frame',side,x,z,w,h,.108,.125,'limestone');
+        windowShape('Deep plum window reveal',side,x,z-.025,w-.20,h-.235,.136,.06,'shadow');
+        windowShape('Cartoon window glazing',side,x,z-.037,w-.31,h-.36,.147,.022,lit?'paneLit':'pane');
+        const localX=side>=2?-x:x;
+        face('Painted sash rail',side,localX,z-.074,w-.29,.07,.042,'teal',.139,flat);
+        face('Painted upright sash',side,localX,z+.106,.047,h*.51,.034,'teal',.141,flat);
+        face('Wide sandstone sill',side,localX,z-h*.49,w+.10,.15,.28,'limestone',-.020);
+        if(floor<4) face('Painted reflection',side,
+          (side>=2?-1:1)*(x-.21),z+.163,.072,.232,.020,lit?'limestone':'glint',.146,flat);
+      }
+      for(const s of [-1,1]) face('Alternating corner stones',side,s*(width/2-.175),z-.59,
+        floor%2?.26:.34,.32,.052,stone,0,flat);
+    }
+    for(const s of [-1,1]) face('Ground-floor pilaster',side,s*(width/2-.34),-16.45,
+      .34,2.15,.064,'limestone',.05);
+  }
+  front('Street entrance stone portal',0,-16.45,1.47,2.38,.16,'limestone');
+  front('Paired shop doors',0,-16.56,1.19,2.03,.11,'teal',.16);
+  front('Shop door glass',0,-16.23,.99,1.16,.059,'pane',.265);
+  front('Door mullion',0,-16.52,.062,1.91,.051,'cream',.32);
+  front('Entrance rain hood',0,-15.17,2.28,.12,1.02,'teal');
+  front('Rain hood fascia',0,-15.17,2.30,.15,.08,'mint',.99);
+  for(const s of [-1,1]) {
+    front('Ground-floor display frame',s*1.70,-16.42,.97,1.37,.12,'limestone',.045);
+    front('Ground-floor display glass',s*1.70,-16.39,.77,1.14,.039,'pane',.155);
+    front('Ground-floor apron',s*1.70,-17.31,.92,.33,.105,'clayDark',.047);
+  }
+  // Exterior fire escape: alternating two flights, decks and simplified guard rails.
+  const x0=-1.56;
+  for(let i=0;i<5;i++) {
+    const z=-2.19-i*2.32;
+    B('Fire-escape platform',[x0,-2.74,z],[1.46,.80,.073],'uiInk',.013);
+    B('Fire-escape front rail',[x0,-3.122,z+.53],[1.49,.044,.046],'uiInk',.009);
+    for(const s of [-1,1]) {
+      B('Fire-escape post',[x0+s*.68,-3.122,z+.27],[.046,.046,.54],'uiInk',.008);
+      beam('Bolted diagonal bracket',[x0+s*.49,-3.02,z-.037],[x0+s*.49,-2.35,z-.46],.063,'shadow');
+    }
+    if(i<4) {
+      const s=i%2?1:-1;
+      for(const y of [-2.66,-3.11]) {
+        beam('Fire-stair stringer',[x0-s*.62,y,z],[x0+s*.62,y,z-2.32],.063,'uiInk');
+        beam('Fire-stair banister',[x0-s*.62,y,z+.53],[x0+s*.62,y,z-1.79],.043,'uiInk');
+      }
+      for(let step=1;step<9;step++) trim('Fire-stair tread',[x0+s*(-.62+step*1.24/9),-2.885,z-step*2.32/9],
+        [.19,.49,.039],'bluegray');
+    }
+  }
+  B('Raised stairwell',[1.55,.58,.59],[1.64,1.52,1.18],stone,.095);
+  B('Stairwell shadow band',[1.55,.58,1.137],[1.77,1.65,.126],'shadow',.032);
+  B('Stairwell rounded cap',[1.55,.58,1.236],[1.87,1.76,.157],'limestone',.050);
+  B('Petrol service door frame',[1.55,-.197,.533],[.836,.089,1.066],'shadow',.027);
+  B('Petrol service door',[1.55,-.249,.504],[.716,.081,1.008],'teal',.030);
+  B('Service door glass',[1.55,-.296,.75],[.43,.030,.243],'pane',.007);
+  B('Service door highlight',[1.453,-.315,.771],[.141,.014,.138],'glint',.004);
+  B('Service door brass pull',[1.805,-.307,.472],[.052,.060,.139],'limestone',.013);
+  B('Low roof planter',[2.26,-1.47,.176],[1.01,.53,.352],'clayDark',.048);
+  B('Planter rim',[2.26,-1.47,.319],[1.06,.59,.109],'brick2',.035);
+  for(const [x,y,z,w,h] of [[1.96,-1.47,.42,.20,.21],[2.20,-1.45,.51,.23,.30],
+    [2.44,-1.48,.47,.23,.25],[2.63,-1.43,.41,.14,.17]])
+    ball('Rounded rooftop shrub',[x,y,z],[w,.21,h],x<2.25?'foliage':'foliageLight',.17,12);
+  for(const x of [-2.15,-1.63]) {
+    cylinder('Short roof pipe',[x,.93,.25],.10,.50,'teal',false,16);
+    cylinder('Spun rain cap',[x,.93,.515],.15,.080,'bluegray',false,16);
+  }
+}

@@ -27,6 +27,10 @@ slot_5={"deadzone":0.5,"events":[Object(InputEventKey,"physical_keycode":53)]}
 slot_next={"deadzone":0.5,"events":[Object(InputEventMouseButton,"button_index":5)]}
 slot_prev={"deadzone":0.5,"events":[Object(InputEventMouseButton,"button_index":4)]}
 
+[physics]
+common/physics_interpolation=true
+
 [rendering]
 renderer/rendering_method="gl_compatibility"
-anti_aliasing/quality/msaa_3d=2
+scaling_3d/scale=0.80
+anti_aliasing/quality/msaa_3d=1

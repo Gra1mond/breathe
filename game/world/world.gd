@@ -1,7 +1,19 @@
 extends Node3D
 
-const VENDORS := preload("res://game/models/vendors.glb")
+const GUARD_BRONZE := preload("res://game/world/guard_bronze.svg")
+const GUARD_PEACH := preload("res://game/world/guard_peach.svg")
 const VENT := preload("res://game/models/vent.glb")
+const KIOSK := preload("res://game/models/kiosk.glb")
+const BRIDGE := preload("res://game/models/bridge.glb")
+const HOUSE := preload("res://game/models/house.glb")
+const LED_TV := preload("res://game/models/led_tv.glb")
+const CLOUD_PUFF := preload("res://game/world/cloud_puff.svg")
+const CLOUD_STREAK := preload("res://game/world/cloud_streak.svg")
+const SUN_ART := preload("res://game/world/cartoon_sun.svg")
+const LETTER_FONT := preload("res://game/ui/fonts/semibold.tres")
+const STREET_LIGHT := preload("res://game/world/street_light.gdshader")
+const STREET_GLOW := preload("res://game/world/street_glow.gdshader")
+const BRIDGE_OPEN_TEXT := "ПРОХОД ОТКРЫТ"
 
 const ROOF_EDGE := -4.8
 const BRIDGE_X := 4.2
@@ -9,17 +21,32 @@ const BRIDGE_WIDTH := 1.8
 const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
+const STREET_Y := -18.0
+const STREET_ZS := [-41.5, -18.5, 14.5]
+const STREET_HALF_LENGTH := 51.0
+const ROAD_SURFACE := STREET_Y + 0.03
+const ROAD_HALF_WIDTH := 2.7
+const PORTAL_HALF_WIDTH := 3.2
+const PORTAL_CEILING := ROAD_SURFACE + 3.4
+const CITY_WALL_X := 34.0
+const WALL_THICKNESS := 1.2
+const WALL_TOP := 12.0
+const HOUSE_BASE_DEPTH := 17.81
+const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
+const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
 
-const INK := Color("293e55")
-const CREAM := Color("fff2d9")
-const MINT := Color("8be1ce")
-const CORAL := Color("e77567")
-const DARK_TEAL := Color("22565f")
+const INK := Color("3e4b5a")
+const CREAM := Color("f4e9d4")
+const MINT := Color("b1ded0")
+const CORAL := Color("c48f86")
+const EDGE := Color("94a5ae")
+const ROAD_COLOR := Color("666d77")
+const STREET_LAMP_COLOR := Color("ffc778")
+const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
+const TV_FACE_Z := 0.025
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _cube := BoxMesh.new()
-var _oval := SphereMesh.new()
-var _drum := CylinderMesh.new()
 var _gate: StaticBody3D
 var _gate_art: Node3D
 var _bridge_art: Node3D
@@ -27,27 +54,30 @@ var _bridge_floor: StaticBody3D
 var _opening := false
 var _awning_hem: Node3D
 var _air_readout: Label3D
+var _bridge_readout: Label3D
 var _wind_time := 0.0
 var _air := 100.0
 var _sky: ProceduralSkyMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
-var _city_colors: Dictionary[Color, StandardMaterial3D] = {}
+var _sun_art: Sprite3D
+var _cloud_layers: Array[Node3D] = []
+var _guards: Array[Sprite3D] = []
+var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
+var _street_lights: Array[ShaderMaterial] = []
 
 
 func _ready() -> void:
-	_oval.radial_segments = 20
-	_oval.rings = 10
-	_drum.radial_segments = 20
-	_drum.rings = 1
 	_build_roof()
 	_build_shop()
 	_build_air_board()
 	_build_bridge_panel()
-	_build_crossing()
+	var crossing_house := _build_crossing()
+	_build_city(crossing_house)
 	_build_vents()
-	_build_city()
 	_build_light()
+	_build_sky_art()
+	_apply_sun_energy()
 	_apply_air()
 
 
@@ -55,8 +85,14 @@ func set_air(value: float) -> void:
 	var percent := clampf(value, 10.0, 100.0)
 	if _air == percent:
 		return
+	var previous := _air
 	_air = percent
-	if is_node_ready():
+	if not is_node_ready():
+		return
+	# Let direct light respond before the readout changes, without rebuilding the sky each tick.
+	if snappedf(previous, 0.001) != snappedf(percent, 0.001):
+		_apply_sun_energy()
+	if snappedf(previous, 0.01) != snappedf(percent, 0.01):
 		_apply_air()
 
 
@@ -75,38 +111,69 @@ func _finish_crossing() -> void:
 	_gate.hide()
 	_gate.collision_layer = 0
 	_bridge_floor.collision_layer = 1
+	_bridge_readout.text = BRIDGE_OPEN_TEXT
+	_bridge_readout.modulate = MINT
+
+
+func _apply_sun_energy() -> void:
+	var loss := (100.0 - snappedf(_air, 0.001)) / 90.0
+	_sun.light_energy = lerpf(0.47, 0.20, loss)
 
 
 func _apply_air() -> void:
-	var loss := (100.0 - _air) / 90.0
-	var displayed := "%.2f%%" % _air
-	if _air_readout.text != displayed:
-		_air_readout.text = displayed
-	_sun.light_color = Color("ffdfae").lerp(Color("adc3eb"), loss)
-	_sun.light_energy = lerpf(0.96, 0.25, loss)
-	_environment.ambient_light_color = Color("c9e7ff").lerp(Color("aab6cf"), loss)
-	_environment.ambient_light_energy = lerpf(0.45, 0.32, loss)
-	_sky.sky_top_color = Color("549ed4").lerp(Color("535f72"), loss)
-	_sky.sky_horizon_color = Color("e1f3ed").lerp(Color("a1aab6"), loss)
+	var percent := snappedf(_air, 0.01)
+	var loss := (100.0 - percent) / 90.0
+	_air_readout.text = "%.2f%%" % percent
+	_sun.light_color = Color("f3e5d5").lerp(Color("adc3eb"), loss)
+	_environment.ambient_light_color = Color("e2e3ed").lerp(Color("aab6cf"), loss)
+	_environment.ambient_light_energy = lerpf(0.65, 0.33, loss)
+	_sky.sky_top_color = Color("7599b5").lerp(Color("586375"), loss)
+	_sky.sky_horizon_color = Color("b3cbd3").lerp(Color("a1aab6"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
-	_sky.ground_bottom_color = Color("aabec0").lerp(Color("5a6678"), loss)
+	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.005, 0.016, loss)
-	for color in _city_colors:
+	_environment.fog_density = lerpf(0.004, 0.017, loss)
+	for lights in _street_lights:
+		lights.set_shader_parameter(&"dimming", loss)
+	_sun_art.modulate = Color("dfd9cc").lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
+	var cloud_tint := Color("dce3ec").lerp(Color("a3acbf"), loss)
+	for layer in _cloud_layers:
+		for cloud: Sprite3D in layer.get_children():
+			cloud.modulate = cloud_tint
+	for material in _house_materials:
+		var color := _house_materials[material]
 		var gray := color.get_luminance()
 		var dim := Color(gray * 0.86, gray * 0.95, gray)
-		_city_colors[color].albedo_color = color.lerp(dim, loss * 0.84)
+		material.albedo_color = color.lerp(dim, loss * 0.84)
 
 
 func _process(delta: float) -> void:
 	_wind_time = fmod(_wind_time + delta, TAU * 10.0)
 	var gust := 0.5 + 0.5 * sin(_wind_time * 0.7)
 	_awning_hem.rotation.x = sin(_wind_time * 2.6) * (0.05 + 0.19 * gust)
+	# Move entire layers around the skyline so no cloud pops on a wrap boundary.
+	_cloud_layers[0].rotation.y = fposmod(_cloud_layers[0].rotation.y - delta * 0.013, TAU)
+	_cloud_layers[1].rotation.y = fposmod(_cloud_layers[1].rotation.y - delta * 0.007, TAU)
+	var camera := get_viewport().get_camera_3d()
+	if camera != null:
+		for guard in _guards:
+			var offset := camera.global_position - guard.global_position
+			if Vector2(offset.x, offset.z).length_squared() > 0.000001:
+				guard.global_rotation.y = atan2(offset.x, offset.z)
 
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("e8b798"))
+	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("dfb8a6"))
+	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("d1a391"))
+	var ground := _box(roof, Vector3(0, STREET_Y - 0.20, 0), Vector3(800, 0.4, 800), Color("82a9b8"))
+	var ground_material := ground.material_override as StandardMaterial3D
+	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
+		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("cba799"))
+	for z in [-2.2, 0.4, 3.0]:
+		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("cba799"))
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
@@ -131,117 +198,287 @@ func _build_shop() -> void:
 	var shop := _group(self, "AirKiosk", Vector3(-2.65, 0, -2.75))
 	var counter := _body(shop, "Counter", Vector3.ZERO, "sell")
 	_shape(counter, Vector3(0, 0.6, 0.05), Vector3(3.28, 1.2, 0.82))
-	_box(counter, Vector3(0, 0.47, 0.04), Vector3(3.15, 0.94, 0.72), DARK_TEAL)
-	_box(counter, Vector3(0, 0.09, 0.41), Vector3(3.22, 0.16, 0.04), INK)
-	_box(counter, Vector3(0, 1.13, 0.05), Vector3(3.28, 0.14, 0.82), CREAM)
-	_box(counter, Vector3(0, 1.025, 0.47), Vector3(3.2, 0.055, 0.038), CORAL)
-	for side in [-1.0, 1.0]:
-		_box(counter, Vector3(side * 1.45, 0.55, 0.42), Vector3(0.15, 0.8, 0.07), Color("39757a"))
-		_box(shop, Vector3(side * 1.52, 1.55, -0.95), Vector3(0.105, 3.1, 0.13), INK)
-		_box(shop, Vector3(side * 1.52, 2.63, -0.3), Vector3(0.09, 0.075, 1.38), INK)
-	_box(counter, Vector3(0, 0.62, 0.421), Vector3(2.49, 0.36, 0.08), INK)
-	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.466), 64, 0.0035, CREAM)
-	_solid(shop, "KioskBack", Vector3(0, 0.47, -0.91), Vector3(3.15, 0.94, 0.14), DARK_TEAL)
-	shop.add_child(VENDORS.instantiate())
-	_vendor_collider(shop, -0.69, 0.0)
-	_vendor_collider(shop, 0.69, 0.08)
-	_build_awning(shop)
+	var model := KIOSK.instantiate() as Node3D
+	shop.add_child(model)
+	_awning_hem = model.get_node("CanvasHem") as Node3D
+	_letter(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.458), 64, 0.0035, CREAM)
+	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
+	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
+	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
+	_add_guard(shop, 0.69, 0.08, GUARD_PEACH, 2.32)
 
 
-func _build_awning(shop: Node3D) -> void:
-	_awning_hem = _group(shop, "CanvasHem", Vector3(0, 2.64, 0.63))
-	const STRIPE := 0.34
-	# Canvas profile in (depth, height), from back beam to the free edge.
-	const PROFILE := [Vector2(-1.04, 3.06), Vector2(-0.49, 3.0),
-		Vector2(0.08, 2.85), Vector2(0.63, 2.64)]
-	for i in 10:
-		var x := (i - 4.5) * STRIPE
-		var color := CORAL if i % 2 == 0 else CREAM
-		for section in PROFILE.size() - 1:
-			var from: Vector2 = PROFILE[section]
-			var to: Vector2 = PROFILE[section + 1]
-			var center := (from + to) * 0.5
-			var canvas := _box(shop, Vector3(x, center.y, center.x),
-				Vector3(STRIPE, 0.035, from.distance_to(to) + 0.01), color)
-			canvas.rotation.x = (from - to).angle() - PI
-		_box(_awning_hem, Vector3(x, -0.041, 0), Vector3(STRIPE, 0.10, 0.034), color)
-		_mesh(_awning_hem, _oval, Vector3(x, -0.085, 0), Vector3(STRIPE, 0.15, 0.034), color)
-		_box(_awning_hem, Vector3(x, -0.089, 0.018), Vector3(STRIPE, 0.014, 0.008), color.darkened(0.13))
-
-
-func _vendor_collider(shop: Node3D, x: float, lift: float) -> void:
+func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
 	var body := _body(shop, "Vendor", Vector3(x, 0, -0.3), "sell")
 	_shape(body, Vector3(0, 1.43 + lift, 0), Vector3(1.19, 0.7, 0.54))
 	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.52, 0.56, 0.48))
+	var guard := Sprite3D.new()
+	guard.name = "Illustration"
+	guard.texture = texture
+	guard.pixel_size = height / texture.get_height()
+	guard.position.y = height * 0.5 - 0.025
+	guard.double_sided = false
+	guard.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	guard.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	guard.alpha_scissor_threshold = 0.42
+	guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	body.add_child(guard)
+	_guards.append(guard)
 
 
 func _build_air_board() -> void:
 	var board := _body(self, "AirBoard", Vector3(0.85, 0, -3.23))
-	_shape(board, Vector3(0, 1.73, -0.06), Vector3(1.61, 1.11, 0.25))
-	_shape(board, Vector3(0, 0.62, -0.06), Vector3(0.22, 1.24, 0.31))
-	_box(board, Vector3(0, 0.09, -0.06), Vector3(0.58, 0.18, 0.48), INK)
-	_box(board, Vector3(0, 0.65, -0.06), Vector3(0.21, 1.18, 0.24), DARK_TEAL)
-	_box(board, Vector3(0, 1.73, -0.06), Vector3(1.61, 1.11, 0.21), CREAM)
-	_box(board, Vector3(0, 1.73, 0.05), Vector3(1.49, 0.99, 0.04), INK)
-	_letter(board, "ВОЗДУХ В МИРЕ", Vector3(0, 2.035, 0.076), 56, 0.00245, CREAM)
-	_air_readout = _letter(board, "100.00%", Vector3(0, 1.708, 0.076), 96, 0.0031, MINT)
-	_box(board, Vector3(0, 1.373, 0.076), Vector3(1.14, 0.023, 0.015), DARK_TEAL)
-	for tick in 5:
-		_box(board, Vector3(-0.52 + tick * 0.26, 1.373, 0.086), Vector3(0.035, 0.04, 0.013), MINT)
+	var screen := _add_standing_tv(board, 1.73, 1.0)
+	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(0, 0.22, TV_FACE_Z), 56, 0.0027, CREAM)
+	_air_readout = _letter(screen, "100.00%", Vector3(0, -0.10, TV_FACE_Z), 96, 0.00315, MINT)
 
 
 func _build_bridge_panel() -> void:
 	var panel := _body(self, "BridgePanel", Vector3(5.35, 0, -4.12), "bridge")
-	_shape(panel, Vector3(0, 1.49, 0), Vector3(1.22, 0.93, 0.22))
-	_shape(panel, Vector3(0, 0.55, 0), Vector3(0.38, 1.10, 0.34))
-	_box(panel, Vector3(0, 0.06, 0), Vector3(0.64, 0.12, 0.5), INK)
-	_box(panel, Vector3(0, 0.61, 0), Vector3(0.23, 1.13, 0.24), DARK_TEAL)
-	_box(panel, Vector3(0, 1.49, 0), Vector3(1.22, 0.93, 0.22), INK)
-	_box(panel, Vector3(0, 1.49, 0.112), Vector3(1.1, 0.8, 0.034), CORAL)
-	_box(panel, Vector3(0, 1.637, 0.136), Vector3(0.83, 0.4, 0.021), INK)
-	_box(panel, Vector3(0, 1.566, 0.153), Vector3(0.66, 0.042, 0.014), CREAM)
-	for side in [-1.0, 1.0]:
-		_box(panel, Vector3(side * 0.184, 1.65, 0.153), Vector3(0.032, 0.24, 0.014), CREAM)
-		_beam(panel, Vector3(side * 0.3, 1.566, 0.153), Vector3(side * 0.184, 1.765, 0.153), 0.021, CREAM)
-		_beam(panel, Vector3(side * 0.184, 1.765, 0.153), Vector3(0, 1.637, 0.153), 0.021, CREAM)
-	_letter(panel, "МОСТ", Vector3(0, 1.249, 0.135), 72, 0.0026, INK)
+	var screen := _add_standing_tv(panel, 1.49, 0.82)
+	_letter(screen, "МОСТ", Vector3(0, 0.15, TV_FACE_Z), 88, 0.00335, CREAM)
+	const STATUS_SIZE := 56
+	var open_width := LETTER_FONT.get_string_size(BRIDGE_OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE).x
+	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(0, -0.17, TV_FACE_Z), STATUS_SIZE,
+		minf(0.00265, 1.43 / open_width), Color("e0b9a5"))
 
 
-func _build_crossing() -> void:
+func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> Node3D:
+	_shape(body, Vector3(0, height, -0.012), Vector3(1.6, 0.96, 0.135) * width_scale)
+	var pedestal_height := height - 0.41 * width_scale
+	_shape(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.24, pedestal_height, 0.24))
+	_box(body, Vector3(0, 0.052, -0.025), Vector3(0.64, 0.104, 0.48), INK)
+	_box(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.16, pedestal_height, 0.18), INK)
+	var screen := _group(body, "Screen", Vector3(0, height, 0))
+	screen.scale = Vector3.ONE * width_scale
+	screen.add_child(LED_TV.instantiate())
+	return screen
+
+
+func _build_crossing() -> Node3D:
 	var crossing := _group(self, "Crossing", Vector3.ZERO)
 	_bridge_floor = _body(crossing, "BridgeFloor", Vector3(BRIDGE_X, -0.10, BRIDGE_CENTER))
 	_shape(_bridge_floor, Vector3.ZERO, Vector3(BRIDGE_WIDTH, 0.2, BRIDGE_LENGTH))
 	_bridge_floor.collision_layer = 0
 	_bridge_art = _group(crossing, "RetractableDeck", Vector3(BRIDGE_X, -0.51, -2.93))
-	_box(_bridge_art, Vector3(0, -0.115, 0), Vector3(BRIDGE_WIDTH, 0.19, BRIDGE_LENGTH), DARK_TEAL)
-	for slat in 12:
-		var step := BRIDGE_LENGTH / 12.0
-		_box(_bridge_art, Vector3(0, -0.026, (slat - 5.5) * step),
-			Vector3(BRIDGE_WIDTH - 0.13, 0.052, step - 0.022), CREAM if slat % 2 == 0 else Color("d9c4a6"))
+	_bridge_art.add_child(BRIDGE.instantiate())
 	for side in [-1.0, 1.0]:
-		_box(_bridge_art, Vector3(side * 0.865, -0.03, 0), Vector3(0.07, 0.085, BRIDGE_LENGTH), MINT)
 		_box(crossing, Vector3(BRIDGE_X + side * 0.98, -0.12, ROOF_EDGE - 0.11),
 			Vector3(0.17, 0.25, 0.55), INK)
 	var neighbor := _group(crossing, "Neighbor", Vector3(5.0, 0, LANDING_EDGE - 2.5))
-	_solid(neighbor, "Landing", Vector3(0, -0.22, 0), Vector3(6.6, 0.44, 5), Color("d8b5a1"))
-	_box(neighbor, Vector3(0, -9.2, 0), Vector3(6.35, 17.52, 4.76), Color("649ea9"))
-	_box(neighbor, Vector3(0, -0.49, 0), Vector3(6.5, 0.2, 4.92), Color("a6cdc5"))
-	for level in 5:
-		for bay in 4:
-			var x := (bay - 1.5) * 1.44
-			var y := -1.34 - level * 1.7
-			_box(neighbor, Vector3(x, y, 2.39), Vector3(0.87, 0.93, 0.05), INK)
-			_box(neighbor, Vector3(x, y, 2.423), Vector3(0.71, 0.77, 0.044), Color("a9d4cf"))
-			_box(neighbor, Vector3(x, y - 0.43, 2.46), Vector3(0.95, 0.08, 0.18), CREAM)
+	var landing := _body(neighbor, "Landing", Vector3.ZERO)
+	_shape(landing, Vector3(0, -0.22, 0), Vector3(6.6, 0.44, 5))
+	var house := HOUSE.instantiate() as Node3D
+	house.name = "ReferenceHouse"
+	neighbor.add_child(house)
 	_rail(neighbor, Vector3(-3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(3.2, 0, 0), 5.0, true)
 	_rail(neighbor, Vector3(0, 0, -2.4), 6.4)
 	_rail(neighbor, Vector3(-2.45, 0, 2.4), 1.5)
 	_rail(neighbor, Vector3(1.65, 0, 2.4), 3.1)
-	var service := _group(neighbor, "VentSilhouette", Vector3(1.6, 0, -1.38))
-	_box(service, Vector3(0, 0.39, 0), Vector3(1.35, 0.78, 0.9), DARK_TEAL)
-	_mesh(service, _drum, Vector3(0.28, 0.98, 0), Vector3(0.45, 0.5, 0.45), Color("8eaeaf"))
-	_mesh(service, _drum, Vector3(0.28, 1.27, 0), Vector3(0.59, 0.11, 0.59), INK)
+	return house
+
+
+func _build_city(crossing_house: Node3D) -> void:
+	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
+	_build_perimeter(backdrop)
+	var streets := _group(backdrop, "Streets", Vector3.ZERO)
+	var lamp_glow := PlaneMesh.new()
+	lamp_glow.size = Vector2(1.8, 1.8)
+	var glow_material := ShaderMaterial.new()
+	glow_material.shader = STREET_GLOW
+	glow_material.set_shader_parameter(&"tint", STREET_LAMP_COLOR)
+	lamp_glow.material = glow_material
+	for index in STREET_ZS.size():
+		_build_street(streets, index, STREET_ZS[index], lamp_glow)
+	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
+	_paint_house(crossing_house, [], shared)
+	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,
+		[Color("d9a09a"), Color("e8c2b2"), Color("b68488"), Color("c9989f")], shared)
+	_backdrop_house(backdrop, "SageHouse", Vector3(-1.3, 7.8, -32.7), Vector2(1.09, 1.12), 0.20,
+		[Color("9fbcab"), Color("c7d5c0"), Color("7b9e94"), Color("94afb4")], shared)
+	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -31.0), Vector2(1.40, 1.21), 0.16,
+		[Color("deb797"), Color("edcfb1"), Color("bd998c"), Color("cfab95")], shared)
+
+
+func _build_perimeter(parent: Node3D) -> void:
+	const NORTH_Z := -49.0
+	const SOUTH_Z := 23.0
+	const CAP_WIDTH := 1.48
+	const BAND_WIDTH := 1.28
+	const BODY := Color("8495a1")
+	const CAP := Color("a3b0b5")
+	const BAND := Color("758895")
+	var perimeter := _group(parent, "Perimeter", Vector3.ZERO)
+	var wall_y := (STREET_Y + WALL_TOP) * 0.5
+	var wall_height := WALL_TOP - STREET_Y
+	var horizontal_span := 2.0 * CITY_WALL_X
+	var center_z := (NORTH_Z + SOUTH_Z) * 0.5
+	var vertical_span := SOUTH_Z - NORTH_Z
+	for side in [-1, 1]:
+		var end := _group(perimeter, "North" if side < 0 else "South", Vector3(0, 0, NORTH_Z if side < 0 else SOUTH_Z))
+		_backdrop_box(end, Vector3(0, wall_y, 0), Vector3(horizontal_span + WALL_THICKNESS, wall_height, WALL_THICKNESS), BODY)
+		_backdrop_box(end, Vector3(0, WALL_TOP + 0.19, 0), Vector3(horizontal_span + CAP_WIDTH, 0.38, CAP_WIDTH), CAP)
+		_backdrop_box(end, Vector3(0, WALL_TOP - 0.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
+		var flank := _group(perimeter, "West" if side < 0 else "East", Vector3(side * CITY_WALL_X, 0, 0))
+		# Butt the side walls against the end walls, leaving each street open below its lintel.
+		var segment_start := NORTH_Z + WALL_THICKNESS * 0.5
+		var inner_south := SOUTH_Z - WALL_THICKNESS * 0.5
+		for street_z: float in STREET_ZS:
+			var opening_north := street_z - PORTAL_HALF_WIDTH
+			_backdrop_box(flank, Vector3(0, wall_y, (segment_start + opening_north) * 0.5),
+				Vector3(WALL_THICKNESS, wall_height, opening_north - segment_start), BODY)
+			_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, street_z),
+				Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
+			segment_start = street_z + PORTAL_HALF_WIDTH
+		_backdrop_box(flank, Vector3(0, wall_y, (segment_start + inner_south) * 0.5),
+			Vector3(WALL_THICKNESS, wall_height, inner_south - segment_start), BODY)
+		_backdrop_box(flank, Vector3(0, WALL_TOP + 0.19, center_z), Vector3(CAP_WIDTH, 0.38, vertical_span - CAP_WIDTH), CAP)
+		_backdrop_box(flank, Vector3(0, WALL_TOP - 0.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
+
+
+func _build_street(parent: Node3D, street_index: int, street_z: float, lamp_glow: PlaneMesh) -> void:
+	const TUNNEL_EDGE := 0.38
+	const TUNNEL_COLOR := Color("596773")
+	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
+	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, 0),
+		Vector3(STREET_HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), ROAD_COLOR)
+	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
+	var length := STREET_HALF_LENGTH - portal_edge
+	var clearance := PORTAL_CEILING - STREET_Y
+	for side in [-1, 1]:
+		var tunnel := _group(street, "WestTunnel" if side < 0 else "EastTunnel",
+			Vector3(side * (STREET_HALF_LENGTH + portal_edge) * 0.5, STREET_Y, 0))
+		for edge in [-1, 1]:
+			_backdrop_box(tunnel, Vector3(0, clearance * 0.5, edge * (PORTAL_HALF_WIDTH + TUNNEL_EDGE * 0.5)),
+				Vector3(length, clearance, TUNNEL_EDGE), TUNNEL_COLOR)
+		_backdrop_box(tunnel, Vector3(0, clearance + TUNNEL_EDGE * 0.5, 0),
+			Vector3(length, TUNNEL_EDGE, 2.0 * (PORTAL_HALF_WIDTH + TUNNEL_EDGE)), TUNNEL_COLOR)
+		_backdrop_box(tunnel, Vector3(side * (length - TUNNEL_EDGE) * 0.5, clearance * 0.5, 0),
+			Vector3(TUNNEL_EDGE, clearance, 2.0 * PORTAL_HALF_WIDTH), TUNNEL_COLOR)
+	var surface := PlaneMesh.new()
+	surface.size = Vector2(2.0 * STREET_HALF_LENGTH, 2.0 * ROAD_HALF_WIDTH)
+	var lights := ShaderMaterial.new()
+	lights.shader = STREET_LIGHT
+	lights.set_shader_parameter(&"lamp_color", STREET_LAMP_COLOR)
+	lights.set_shader_parameter(&"lamp_layout", STREET_LAMP_LAYOUT)
+	surface.material = lights
+	_street_lights.append(lights)
+	var lit_road := _group(street, "RoadLighting", Vector3(0, ROAD_SURFACE + 0.015, 0))
+	_add_street_mesh(lit_road, surface, Vector3.ZERO)
+	_build_street_lamps(street, lamp_glow)
+	var traffic := Node3D.new()
+	traffic.name = "Traffic"
+	traffic.position = Vector3(0, ROAD_SURFACE, 0)
+	traffic.set_script(preload("res://game/world/street_traffic.gd"))
+	traffic.set(&"phase_offset", float(street_index) * 5.3)
+	traffic.set(&"road_lighting", lights)
+	street.add_child(traffic)
+
+
+func _build_street_lamps(street: Node3D, glow: PlaneMesh) -> void:
+	const POST_COLOR := Color("596773")
+	const HEIGHT := 3.8
+	var lamps := _group(street, "Lamps", Vector3(0, ROAD_SURFACE, 0))
+	# Alternate sides so the light pools leave gaps without making either lane dark end to end.
+	for side: float in [-1.0, 1.0]:
+		var reach := STREET_LAMP_LAYOUT.x - (0.0 if side > 0.0 else STREET_LAMP_LAYOUT.y * 0.5)
+		var lamp_z := side * STREET_LAMP_LAYOUT.z
+		for i in roundi(2.0 * reach / STREET_LAMP_LAYOUT.y) + 1:
+			var x := -reach + STREET_LAMP_LAYOUT.y * i
+			_backdrop_box(lamps, Vector3(x, HEIGHT * 0.5, side * 2.95), Vector3(0.13, HEIGHT, 0.13), POST_COLOR)
+			_backdrop_box(lamps, Vector3(x, HEIGHT, side * 2.30), Vector3(0.11, 0.11, 1.40), POST_COLOR)
+			_backdrop_box(lamps, Vector3(x, HEIGHT - 0.04, lamp_z), Vector3(0.40, 0.15, 0.26), POST_COLOR)
+			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
+
+
+func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> void:
+	var model := MeshInstance3D.new()
+	model.mesh = mesh
+	model.position = at
+	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(model)
+
+
+func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
+	var box := _box(parent, at, size, color)
+	box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vector2, yaw: float,
+		palette: Array[Color], shared: Dictionary[StandardMaterial3D, StandardMaterial3D]) -> void:
+	var house := HOUSE.instantiate() as Node3D
+	house.name = title
+	house.position = at
+	house.scale = Vector3(footprint.x, (at.y - STREET_Y) / HOUSE_BASE_DEPTH, footprint.y)
+	house.rotation.y = yaw
+	parent.add_child(house)
+	_paint_house(house, palette, shared)
+	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[StandardMaterial3D, StandardMaterial3D]) -> void:
+	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
+		for surface in model.mesh.get_surface_count():
+			var source := model.mesh.surface_get_material(surface) as StandardMaterial3D
+			var base := source.albedo_color
+			var paint: StandardMaterial3D
+			var index := -1 if palette.is_empty() else HOUSE_FINISH.find(source.resource_name)
+			if index >= 0:
+				base = palette[index]
+				paint = source.duplicate() as StandardMaterial3D
+			else:
+				if not shared.has(source):
+					shared[source] = source.duplicate() as StandardMaterial3D
+				paint = shared[source]
+			if not _house_materials.has(paint):
+				_house_materials[paint] = base
+				paint.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+				paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			model.set_surface_override_material(surface, paint)
+
+
+func _build_sky_art() -> void:
+	var sky_art := _group(self, "SkyIllustrations", Vector3.ZERO)
+	_sun_art = _sky_sprite(sky_art, "CartoonSun", SUN_ART, SUN_DIRECTION.normalized() * 105.0, 18.0)
+	_sun_art.render_priority = -1
+	# Two distances and angular speeds give the sky subtle parallax without crossing the playable roof.
+	var near_clouds := _group(sky_art, "NearClouds", Vector3.ZERO)
+	var far_clouds := _group(sky_art, "FarClouds", Vector3.ZERO)
+	_cloud_layers.assign([near_clouds, far_clouds])
+	_sky_sprite(near_clouds, "WestPuff", CLOUD_PUFF, Vector3(-43, 23, -72), 28.0)
+	_sky_sprite(near_clouds, "EastStreak", CLOUD_STREAK, Vector3(32, 16, -80), 23.0)
+	_sky_sprite(near_clouds, "BackPuff", CLOUD_PUFF, Vector3(28, 25, 81), 30.0).flip_h = true
+	_sky_sprite(far_clouds, "HighStreak", CLOUD_STREAK, Vector3(-18, 64, -129), 31.0)
+	_sky_sprite(far_clouds, "EastPuff", CLOUD_PUFF, Vector3(105, 31, -107), 36.0).flip_h = true
+	_sky_sprite(far_clouds, "WestStreak", CLOUD_STREAK, Vector3(-125, 45, 24), 38.0).flip_h = true
+	_sky_sprite(far_clouds, "SouthStreak", CLOUD_STREAK, Vector3(51, 20, 116), 27.0)
+	_sky_sprite(far_clouds, "LowWestStreak", CLOUD_STREAK, Vector3(-85, 29, -81), 22.0)
+	_sky_sprite(far_clouds, "CenterPuff", CLOUD_PUFF, Vector3(4, 35, -109), 19.0).flip_h = true
+	_sky_sprite(far_clouds, "HighEastStreak", CLOUD_STREAK, Vector3(71, 76, -120), 26.0)
+	_sky_sprite(far_clouds, "FarWestPuff", CLOUD_PUFF, Vector3(-106, 54, -111), 33.0)
+	_sky_sprite(near_clouds, "NorthwestStreak", CLOUD_STREAK, Vector3(-86, 24, 45), 24.0)
+	_sky_sprite(near_clouds, "SoutheastPuff", CLOUD_PUFF, Vector3(90, 29, 38), 29.0)
+	_sky_sprite(near_clouds, "FrontHighPuff", CLOUD_PUFF, Vector3(-35, 49, -81), 18.0)
+	_sky_sprite(near_clouds, "RightHighStreak", CLOUD_STREAK, Vector3(68, 48, -79), 23.0)
+	_sky_sprite(far_clouds, "NorthHighPuff", CLOUD_PUFF, Vector3(-51, 85, -142), 28.0)
+	_sky_sprite(far_clouds, "UpperRightPuff", CLOUD_PUFF, Vector3(42, 82, -151), 23.0)
+	_sky_sprite(far_clouds, "SouthWestPuff", CLOUD_PUFF, Vector3(-96, 43, 97), 32.0)
+	_sky_sprite(far_clouds, "SouthHighStreak", CLOUD_STREAK, Vector3(3, 63, 144), 33.0)
+
+
+func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
+	var sprite := Sprite3D.new()
+	sprite.name = title
+	sprite.texture = art
+	sprite.pixel_size = width / art.get_width()
+	sprite.position = at
+	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sprite.double_sided = false
+	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(sprite)
+	return sprite
 
 
 func _build_light() -> void:
@@ -250,24 +487,29 @@ func _build_light() -> void:
 	_environment = Environment.new()
 	_environment.background_mode = Environment.BG_SKY
 	_environment.sky = Sky.new()
-	_environment.sky.process_mode = Sky.PROCESS_MODE_REALTIME
-	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_128
+	_environment.sky.process_mode = Sky.PROCESS_MODE_AUTOMATIC
+	_environment.sky.radiance_size = Sky.RADIANCE_SIZE_32
 	_sky = ProceduralSkyMaterial.new()
-	_sky.sun_angle_max = 10.0
-	_sky.sun_curve = 0.09
+	_sky.sun_angle_max = 0.0
+	_sky.sky_curve = 0.38
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.fog_enabled = true
+	_environment.fog_height = -8.0
+	_environment.fog_height_density = 0.75
 	_environment.fog_sky_affect = 0.0
 	node.environment = _environment
 	add_child(node)
 	_sun = DirectionalLight3D.new()
 	_sun.name = "Sun"
-	_sun.rotation_degrees = Vector3(-49, -32, 0)
+	_sun.basis = Basis.looking_at(-SUN_DIRECTION)
+	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_sun.shadow_enabled = true
-	_sun.shadow_blur = 1.5
-	_sun.light_angular_distance = 2.5
-	_sun.directional_shadow_max_distance = 48.0
+	_sun.shadow_opacity = 0.58
+	_sun.shadow_blur = 2.1
+	_sun.light_angular_distance = 1.6
+	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	_sun.directional_shadow_max_distance = 24.0
 	add_child(_sun)
 
 
@@ -279,88 +521,9 @@ func _build_vents() -> void:
 		vent.add_child(VENT.instantiate())
 
 
-func _build_city() -> void:
-	var city := _group(self, "CityBackdrop", Vector3.ZERO)
-	var batches: Dictionary[Color, Array] = {}
-	const PALETTE := [Color("5eacb1"), Color("7fabc5"), Color("e8a68c"),
-		Color("efc59f"), Color("71a7a4"), Color("c18f96")]
-	# Staggered blocks: nearer roofs stay below the kiosk; taller silhouettes frame it.
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31129
-	# Each side faces the roof. Wider outer rows fill the corners without overlapping.
-	for side in 4:
-		var facing := Transform3D(Basis(Vector3.UP, side * PI * 0.5), Vector3.ZERO)
-		var street: Dictionary[Color, Array] = {}
-		for row in 4:
-			var radius := 19.0 + row * 12.0
-			var count := floori((radius - 4.0) / 7.2)
-			for column in range(-count, count + 1):
-				var x := column * 7.2 + rng.randf_range(-0.4, 0.4)
-				var z := -radius + rng.randf_range(-0.6, 0.6)
-				var w := rng.randf_range(4.4, 6.4)
-				var d := rng.randf_range(5.0, 8.0)
-				var top := rng.randf_range(-3.0, 5.0) + row * 2.5
-				if side == 0 and row == 0 and absf(x) < 14.0:
-					top = minf(top, -0.8)
-				var color: Color = PALETTE[posmod(column + row * 2 + side, PALETTE.size())]
-				_batch_building(street, x, z, w, d, top, color, row, (column + row) % 3 == 0)
-		for color in street:
-			if not batches.has(color):
-				batches[color] = []
-			for transform_in_street in street[color]:
-				batches[color].append(facing * transform_in_street)
-	for color in batches:
-		var instances := MultiMesh.new()
-		instances.transform_format = MultiMesh.TRANSFORM_3D
-		instances.mesh = _cube
-		var transforms: Array = batches[color]
-		instances.instance_count = transforms.size()
-		for i in transforms.size():
-			instances.set_instance_transform(i, transforms[i])
-		var model := MultiMeshInstance3D.new()
-		model.multimesh = instances
-		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var material := StandardMaterial3D.new()
-		material.albedo_color = color
-		_city_colors[color] = material
-		model.material_override = material
-		city.add_child(model)
-	_box(city, Vector3(0, -18.2, 0), Vector3(150, 0.4, 150), Color("687a80"))
-	_box(city, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("ce907b"))
-
-
-func _batch_building(batches: Dictionary[Color, Array], x: float, z: float, w: float,
-		d: float, top: float, color: Color, row: int, stepped: bool) -> void:
-	var center_y := (top - 18.0) * 0.5
-	var front := z + d * 0.5
-	_batch_box(batches, Vector3(x, center_y, z), Vector3(w, top + 18.0, d), color)
-	_batch_box(batches, Vector3(x, top - 0.1, z), Vector3(w + 0.27, 0.3, d + 0.24), Color("d6bfac"))
-	var service_height := 0.9 if stepped else 0.44
-	_batch_box(batches, Vector3(x + w * 0.17, top + service_height * 0.5, z - d * 0.11),
-		Vector3(w * 0.43, service_height, d * 0.44), color)
-	if stepped:
-		_batch_box(batches, Vector3(x + w * 0.17, top + 1.67, z - d * 0.11),
-			Vector3(0.09, 1.55, 0.09), Color("708395"))
-		_batch_box(batches, Vector3(x + w * 0.17, top + 2.22, z - d * 0.11),
-			Vector3(0.84, 0.055, 0.06), Color("708395"))
-	for floor_index in (4 if row < 2 else 3):
-		var y := top - 1.34 - floor_index * 1.61
-		for bay in 3:
-			var at_x := x + (bay - 1) * w * 0.285
-			var glass := Color("dfc49d") if bay == (floor_index + row) % 3 else Color("607e92")
-			_batch_box(batches, Vector3(at_x, y, front + 0.025), Vector3(w * 0.123, 0.78, 0.075), glass)
-			if row == 0:
-				_batch_box(batches, Vector3(at_x, y - 0.41, front + 0.09), Vector3(w * 0.15, 0.105, 0.23), Color("d6bfac"))
-
-
-func _batch_box(batches: Dictionary[Color, Array], at: Vector3, size: Vector3, color: Color) -> void:
-	if not batches.has(color):
-		batches[color] = []
-	batches[color].append(Transform3D(Basis.from_scale(size), at))
-
-
 func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float, color: Color) -> Label3D:
 	var label := Label3D.new()
+	label.font = LETTER_FONT
 	label.text = text
 	label.font_size = size
 	label.pixel_size = pixel
@@ -371,17 +534,13 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	return label
 
 
-func _beam(parent: Node3D, from: Vector3, to: Vector3, width: float, color: Color) -> void:
-	var segment := _box(parent, (from + to) * 0.5, Vector3(width, from.distance_to(to), width), color)
-	segment.quaternion = Quaternion(Vector3.UP, from.direction_to(to))
-
-
 func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> StaticBody3D:
 	var body := _body(parent, "Guardrail", at)
 	if sideways:
 		body.rotation.y = PI * 0.5
 	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.13))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
+	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)
 	_box(body, Vector3(0, 0.57, 0), Vector3(length, 0.05, 0.055), INK)
 	_box(body, Vector3(0, 0.075, 0), Vector3(length, 0.15, 0.22), Color("c48979"))
 	var spans := ceili(length / 2.1)
@@ -431,6 +590,8 @@ func _material(color: Color) -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = color
 		material.roughness = 0.83
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
+		material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_materials[color] = material
 	return _materials[color]
 

@@ -23,12 +23,9 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
+	await _case("Три дороги с 15 машинами, цикл скрыт тоннелями", _street_traffic)
 	await _case("Крыша и подступы", _roof)
-	# Dummy RenderingServer возвращает единичные трансформации MultiMesh.
-	if DisplayServer.get_name() == "headless":
-		print("SKIP: панорама требует графического драйвера")
-	else:
-		await _case("В каждом направлении видны дома за пределами крыши", _skyline)
+	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
 	await _case("Продавцы, прилавок, панель и нейтральное табло", _interactions)
 	await _case("Ларьку, табло и краю моста хватает места в стартовом кадре", _start_view)
 	await _case("Процент на табло, переход от солнца к серому небу", _air)
@@ -47,6 +44,65 @@ func _case(description: String, test: Callable) -> void:
 		_fail(description)
 
 
+func _street_traffic() -> bool:
+	const SPAN := 96.0
+	const STEP := 7.0 / 60.0
+	const EPSILON := 0.001
+	var streets := _world.get_node_or_null("CityBackdrop/Streets")
+	if streets == null or streets.get_child_count() != 3:
+		return false
+	var fleets: Array[MultiMesh] = []
+	for street in streets.get_children():
+		var cars := street.get_node_or_null("Traffic/Cars") as MultiMeshInstance3D
+		if cars == null or not cars.visible:
+			return false
+		fleets.append(cars.multimesh)
+
+	var previous: Array[PackedFloat32Array] = [PackedFloat32Array(), PackedFloat32Array(), PackedFloat32Array()]
+	var moves := [0, 0, 0]
+	var wraps := [0, 0, 0]
+	for frame in 121:
+		await process_frame
+		for road in fleets.size():
+			var fleet := fleets[road]
+			if fleet.instance_count != 15 or fleet.visible_instance_count not in [-1, 15]:
+				return false
+			var buffer := fleet.buffer
+			if buffer.size() != 180:
+				return false
+			var forward: Array[float] = []
+			var reverse: Array[float] = []
+			for index in 15:
+				var x := buffer[12 * index + 3]
+				var z := buffer[12 * index + 11]
+				if not is_equal_approx(absf(z), 1.35) or absf(z) + 0.84 > 2.7 or absf(x) > SPAN * 0.5:
+					return false
+				var lane := forward if z > 0.0 else reverse
+				lane.append(x)
+				if frame == 0:
+					continue
+				var old_x := previous[road][12 * index + 3]
+				var dx := (x - old_x) * signf(z)
+				var lane_bit := 1 if z > 0.0 else 2
+				if absf(dx - STEP) <= EPSILON:
+					moves[road] |= lane_bit
+				elif absf(old_x) > 46.8 and absf(x) > 46.8 and absf(dx + SPAN - STEP) <= EPSILON:
+					wraps[road] |= lane_bit
+				else:
+					return false
+			if forward.size() != 8 or reverse.size() != 7:
+				return false
+			for lane: Array[float] in [forward, reverse]:
+				lane.sort()
+				for i in range(1, lane.size()):
+					if lane[i] - lane[i - 1] < 2.2:
+						return false
+				if lane[0] + SPAN - lane[-1] < 2.2:
+					return false
+			previous[road] = buffer
+	return moves == [3, 3, 3] and wraps == [3, 3, 3]
+
+
 func _roof() -> bool:
 	return _has_floor(SPAWN) and _can_approach(Vector3(-2.65, 0.05, -0.25)) \
 		and _can_approach(Vector3(0.85, 0.05, -0.25)) \
@@ -56,20 +112,30 @@ func _roof() -> bool:
 		and not _walk_clear(Vector3(0, 0.05, 3), Vector3(9, 0.05, 3))
 
 
-func _skyline() -> bool:
-	var sectors := PackedByteArray()
-	sectors.resize(16)
-	for block in _world.find_children("*", "MultiMeshInstance3D", true, false):
-		var meshes: MultiMesh = block.multimesh
-		for i in meshes.instance_count:
-			var building: Transform3D = block.global_transform * meshes.get_instance_transform(i)
-			var size := building.basis.get_scale()
-			if size.y < 12.0 or size.x < 3.0:
-				continue
-			var offset := building.origin - SPAWN
-			var angle := fposmod(atan2(offset.x, offset.z), TAU)
-			sectors[int(angle / TAU * sectors.size())] = 1
-	return not sectors.has(0)
+func _guard_facing() -> bool:
+	var guards := _world.get_node("AirKiosk").find_children("*", "Sprite3D", true, false)
+	if guards.size() != 2:
+		return false
+	var camera := Camera3D.new()
+	_world.add_child(camera)
+	camera.make_current()
+	var anchors: Array[Vector3] = []
+	for guard: Sprite3D in guards:
+		anchors.append(guard.global_position)
+	var correct := true
+	for at: Vector3 in [Vector3(-5.9, 1.65, -0.8), Vector3(0.6, 1.65, -0.8),
+			Vector3(-2.65, 2.50, -4.4)]:
+		camera.global_position = at
+		await process_frame
+		await process_frame
+		for i in guards.size():
+			var guard := guards[i] as Sprite3D
+			var direction := (at - anchors[i]) * Vector3(1, 0, 1)
+			correct = correct and guard.global_basis.z.dot(direction.normalized()) > 0.999 \
+				and guard.global_basis.y.is_equal_approx(Vector3.UP) \
+				and guard.global_position.is_equal_approx(anchors[i])
+	camera.free()
+	return correct and _interactions()
 
 
 func _start_view() -> bool:
@@ -136,7 +202,7 @@ func _bridge() -> bool:
 	_world.call("open_bridge")
 	await create_timer(0.8).timeout
 	await physics_frame
-	if not _walk_clear(start, finish):
+	if not _walk_clear(start, finish) or _find_label("ПРОХОД ОТКРЫТ") == null:
 		return false
 	for z in [-4.85, -5.5, -6.6, -7.6, -8.35, -8.45]:
 		if not _has_floor(Vector3(4.2, 0.05, z)):

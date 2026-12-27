@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cdnvsjjb350do"
-path="res://.godot/imported/vendors.glb-d8de2064560334e09d0cf08024d58d97.scn"
+uid="uid://cohmy1mk0prsm"
+path="res://.godot/imported/air_bag.glb-dcd8323813b6550cc5b3b7764662337d.scn"
 
 [deps]
 
-source_file="res://game/models/vendors.glb"
-dest_files=["res://.godot/imported/vendors.glb-d8de2064560334e09d0cf08024d58d97.scn"]
+source_file="res://game/models/air_bag.glb"
+dest_files=["res://.godot/imported/air_bag.glb-dcd8323813b6550cc5b3b7764662337d.scn"]
 
 [params]
 
