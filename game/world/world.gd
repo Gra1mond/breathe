@@ -30,7 +30,7 @@ const BRIDGE_WIDTH := 1.8
 const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
-const STREET_Y := -18.0
+const STREET_Y := -24.0
 const STREET_ZS := [-41.5, -18.5, 14.5]
 const STREET_HALF_LENGTH := 51.0
 const ROAD_SURFACE := STREET_Y + 0.03
@@ -163,16 +163,16 @@ func _apply_air() -> void:
 	var percent := snappedf(_air, 0.01)
 	var loss := (100.0 - percent) / 90.0
 	_air_readout.text = "%.2f%%" % percent
-	_sun.light_color = Color("f8e9d8").lerp(Color("bed0f0"), loss)
-	_environment.ambient_light_color = Color("deeaf1").lerp(Color("b2c2d5"), loss)
+	_sun.light_color = Color("f8efe2").lerp(Color("bed0f0"), loss)
+	_environment.ambient_light_color = Color("e0e5ed").lerp(Color("b2c2d5"), loss)
 	_environment.ambient_light_energy = lerpf(0.65, 0.43, loss)
-	_sky.sky_top_color = Color("73a0b9").lerp(Color("576476"), loss)
-	_sky.sky_horizon_color = Color("c4d9d8").lerp(Color("a3acb7"), loss)
+	_sky.sky_top_color = Color("708cad").lerp(Color("576476"), loss)
+	_sky.sky_horizon_color = Color("cbd4df").lerp(Color("a3acb7"), loss)
 	_sun.light_color = _sun.light_color.lerp(Color("99b8ff"), _night).lerp(Color("ff9960"), _twilight)
-	_environment.ambient_light_color = _environment.ambient_light_color.lerp(Color("738ed0"), _night)
+	_environment.ambient_light_color = _environment.ambient_light_color.lerp(Color("91a3c2"), _night)
 	_environment.ambient_light_energy *= lerpf(1.0, 0.52, _night)
-	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("071339"), _night).lerp(Color("584c86"), _twilight)
-	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("203966"), _night).lerp(Color("ffac75"), _twilight)
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("121b32"), _night).lerp(Color("584c86"), _twilight)
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("394861"), _night).lerp(Color("e8ab85"), _twilight)
 	for lamp in _warm_lights:
 		lamp.light_energy = _night * 1.45
 	for facade in _facades:
@@ -181,14 +181,14 @@ func _apply_air() -> void:
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_mist.set_shader_parameter("tint", _sky.sky_horizon_color)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.007, 0.019, loss)
+	_environment.fog_density = lerpf(0.0048, 0.015, loss)
 	for lights in _street_lights:
 		lights.set_shader_parameter(&"dimming", loss)
 		lights.set_shader_parameter("night", _night)
 	_sun_art.modulate = Color(0.87, 0.85, 0.80, 0.74).lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
 	_sun_art.modulate.a *= 1.0 - _night
-	var cloud_tint := Color(0.94, 0.96, 0.97, 0.85).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
-	cloud_tint = cloud_tint.lerp(Color(0.16, 0.21, 0.39, 0.36), _night).lerp(Color("ffc295"), _twilight * 0.7)
+	var cloud_tint := Color(0.99, 0.99, 1.0, 0.98).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
+	cloud_tint = cloud_tint.lerp(Color(0.29, 0.35, 0.46, 0.48), _night).lerp(Color("ffc295"), _twilight * 0.7)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
 			cloud.modulate = cloud_tint * (0.90 if layer == _cloud_layers[1] else 1.0)
@@ -225,7 +225,7 @@ func _process(delta: float) -> void:
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	var floor := _solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("c9a995"))
+	var floor := _solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("b9ad9c"))
 	var finish := ShaderMaterial.new()
 	finish.shader = ROOF_FINISH
 	floor.material_override = finish
@@ -236,9 +236,9 @@ func _build_roof() -> void:
 	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
-		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("b69a88"))
+		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("a99682"))
 	for z in [-2.2, 0.4, 3.0]:
-		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("cba799"))
+		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("b2a28e"))
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
@@ -589,7 +589,7 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 	var house := HOUSE.instantiate() as Node3D
 	house.name = title
 	house.position = at
-	house.scale = Vector3(footprint.x, (at.y - STREET_Y) / HOUSE_BASE_DEPTH, footprint.y)
+	house.scale = Vector3(footprint.x, (at.y + 18.0) / HOUSE_BASE_DEPTH, footprint.y)
 	house.rotation.y = yaw
 	parent.add_child(house)
 	_paint_house(house, palette, shared)
@@ -689,6 +689,9 @@ func _build_light() -> void:
 	_sky.sky_curve = 0.38
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_environment.adjustment_enabled = true
+	_environment.adjustment_contrast = 1.04
+	_environment.adjustment_saturation = 0.94
 	_environment.fog_enabled = true
 	_environment.fog_height = -9.0
 	_environment.fog_height_density = 0.85
@@ -700,7 +703,7 @@ func _build_light() -> void:
 	_sun.basis = Basis.looking_at(-SUN_DIRECTION)
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_sun.shadow_enabled = true
-	_sun.shadow_opacity = 0.58
+	_sun.shadow_opacity = 0.45
 	_sun.shadow_blur = 2.4
 	_sun.shadow_bias = 0.15
 	_sun.shadow_normal_bias = 2.8
