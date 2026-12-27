@@ -6,7 +6,7 @@ var main
 
 
 func _initialize() -> void:
-	create_timer(15.0).timeout.connect(func():
+	create_timer(20.0).timeout.connect(func():
 		push_error("Сценарий не завершился")
 		quit(1))
 	_run.call_deferred()
@@ -76,9 +76,17 @@ func _run() -> void:
 			action = "move_forward"
 		main.player.position = start
 		camera.rotation = Vector3.ZERO
+		await _ticks(4)
+		_key(KEY_SPACE, true)
 		Input.action_press("sprint")
 		Input.action_press(action)
-		await _ticks(36)
+		await _ticks(15)
+		_check(main.player.position.y > 0.45, "Пробел поднимает игрока")
+		_key(KEY_SPACE, false)
+		_key(KEY_SPACE, true)
+		await _ticks(38)
+		_key(KEY_SPACE, false)
+		_check(main.player.is_on_floor() and main.player.position.y < 0.04, "Прыжок заканчивается на крыше")
 		Input.action_release(action)
 		Input.action_release("sprint")
 		var pos: Vector3 = main.player.position

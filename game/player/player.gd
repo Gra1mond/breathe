@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 signal focus_changed(target: StringName)
 
+const JUMP_SPEED := 3.85
 const WALK_SPEED := 3.5
 const COLLECT_SPEED := 1.8
 const SPRINT_SPEED := 5.8
@@ -14,6 +15,7 @@ var focus: StringName = &""
 var _state: RefCounted
 var _collecting := false
 var _press_direction := Vector3.ZERO
+var _jump_requested := false
 var _pending_slot := -1
 var _mouse_captured := false
 
@@ -52,6 +54,8 @@ func _input(event: InputEvent) -> void:
 		# Inherit interpolated walking from the body, but apply mouse rotation immediately.
 		_camera.rotation.y = wrapf(_camera.rotation.y - look.x, -PI, PI)
 		_camera.rotation.x = clampf(_camera.rotation.x - look.y, -PITCH_LIMIT, PITCH_LIMIT)
+	elif event.is_action_pressed(&"jump"):
+		_jump_requested = is_on_floor()
 	elif event.is_action_pressed(&"interact"):
 		# Сохраняем направление до следующих событий мыши. Луч проверяем в физике.
 		_press_direction = -_camera.global_basis.z
@@ -124,8 +128,11 @@ func _move(delta: float, speed: float) -> void:
 	var direction := global_basis * Vector3(axes.x, 0.0, axes.y).rotated(Vector3.UP, _camera.rotation.y)
 	velocity.x = direction.x * speed
 	velocity.z = direction.z * speed
-	if not is_on_floor():
+	if _jump_requested and is_on_floor():
+		velocity.y = JUMP_SPEED
+	elif not is_on_floor():
 		velocity += get_gravity() * delta
+	_jump_requested = false
 	move_and_slide()
 
 

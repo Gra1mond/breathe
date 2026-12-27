@@ -141,6 +141,7 @@ func open_bridge() -> void:
 func _finish_crossing() -> void:
 	_gate.hide()
 	_gate.collision_layer = 0
+	_gate.get_node("JumpGuard").collision_layer = 0
 	_bridge_floor.collision_layer = 1
 	_bridge_readout.text = BRIDGE_OPEN_TEXT
 	_bridge_readout.modulate = MINT
@@ -278,6 +279,7 @@ func _build_roof() -> void:
 		chevron.rotation.y = -side * 0.48
 	_gate = _body(roof, "Gate", Vector3(BRIDGE_X, 0, ROOF_EDGE + 0.1))
 	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.22))
+	_jump_guard(_gate, BRIDGE_WIDTH)
 	_gate_art = _group(_gate, "GateArt", Vector3.ZERO)
 	_box(_gate_art, Vector3(0, 0.53, 0), Vector3(BRIDGE_WIDTH, 0.42, 0.14), INK)
 	_box(_gate_art, Vector3(0, 0.76, 0), Vector3(BRIDGE_WIDTH, 0.075, 0.19), CORAL)
@@ -1010,10 +1012,18 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	return label
 
 
+func _jump_guard(body: StaticBody3D, length: float) -> void:
+	# Player only. Keep the interaction ray clear above the handrail.
+	var guard := _body(body, "JumpGuard", Vector3.ZERO)
+	guard.collision_layer = 8
+	_shape(guard, Vector3(0, 3.0, 0), Vector3(length, 4.0, 0.22))
+
+
 func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> StaticBody3D:
 	var body := _body(parent, "Guardrail", at)
 	if sideways:
 		body.rotation.y = PI * 0.5
+	_jump_guard(body, length)
 	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.22))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
 	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)

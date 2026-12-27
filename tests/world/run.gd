@@ -213,6 +213,8 @@ func _bridge() -> bool:
 	var gap := Vector3(4.2, 0.05, -6.6)
 	if _walk_clear(start, finish) or _has_floor(gap) or not _has_floor(finish):
 		return false
+	if _walk_clear(start + Vector3.UP*1.5, finish + Vector3.UP*1.5):
+		return false
 	if not _world.has_method("open_bridge"):
 		return false
 	_world.call("open_bridge")
@@ -327,7 +329,7 @@ func _walk_clear(from: Vector3, to: Vector3) -> bool:
 	cast.shape = capsule
 	cast.transform.origin = from + Vector3.UP * 0.85
 	cast.motion = to - from
-	cast.collision_mask = 3
+	cast.collision_mask = 11
 	return is_equal_approx(_space.cast_motion(cast)[0], 1.0)
 
 
