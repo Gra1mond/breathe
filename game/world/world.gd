@@ -10,6 +10,8 @@ const LED_TV := preload("res://game/models/led_tv.glb")
 const CLOUD_PUFF := preload("res://game/world/cloud_puff.svg")
 const CLOUD_STREAK := preload("res://game/world/cloud_streak.svg")
 const SUN_ART := preload("res://game/world/cartoon_sun.svg")
+const LETTER_FONT := preload("res://game/ui/fonts/semibold.tres")
+const BRIDGE_OPEN_TEXT := "ПРОХОД ОТКРЫТ"
 
 const ROOF_EDGE := -4.8
 const BRIDGE_X := 4.2
@@ -18,6 +20,14 @@ const LANDING_EDGE := -8.4
 const BRIDGE_CENTER := (ROOF_EDGE + LANDING_EDGE) * 0.5
 const BRIDGE_LENGTH := ROOF_EDGE - LANDING_EDGE + 0.08
 const STREET_Y := -18.0
+const STREET_Z := -18.5
+const ROAD_SURFACE := STREET_Y + 0.03
+const ROAD_HALF_WIDTH := 2.7
+const PORTAL_HALF_WIDTH := 3.2
+const PORTAL_CEILING := ROAD_SURFACE + 3.4
+const CITY_WALL_X := 34.0
+const WALL_THICKNESS := 1.2
+const WALL_TOP := -3.0
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
@@ -94,7 +104,7 @@ func _finish_crossing() -> void:
 	_gate.hide()
 	_gate.collision_layer = 0
 	_bridge_floor.collision_layer = 1
-	_bridge_readout.text = "ПРОХОД ОТКРЫТ"
+	_bridge_readout.text = BRIDGE_OPEN_TEXT
 	_bridge_readout.modulate = MINT
 
 
@@ -210,7 +220,7 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 func _build_air_board() -> void:
 	var board := _body(self, "AirBoard", Vector3(0.85, 0, -3.23))
 	var screen := _add_standing_tv(board, 1.73, 1.0)
-	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(0, 0.22, TV_FACE_Z), 56, 0.00252, CREAM)
+	_letter(screen, "ВОЗДУХ В МИРЕ", Vector3(0, 0.22, TV_FACE_Z), 56, 0.0027, CREAM)
 	_air_readout = _letter(screen, "100.00%", Vector3(0, -0.10, TV_FACE_Z), 96, 0.00315, MINT)
 
 
@@ -218,7 +228,10 @@ func _build_bridge_panel() -> void:
 	var panel := _body(self, "BridgePanel", Vector3(5.35, 0, -4.12), "bridge")
 	var screen := _add_standing_tv(panel, 1.49, 0.82)
 	_letter(screen, "МОСТ", Vector3(0, 0.15, TV_FACE_Z), 88, 0.00335, CREAM)
-	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(0, -0.17, TV_FACE_Z), 56, 0.0025, Color("e0b9a5"))
+	const STATUS_SIZE := 56
+	var open_width := LETTER_FONT.get_string_size(BRIDGE_OPEN_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, STATUS_SIZE).x
+	_bridge_readout = _letter(screen, "E · КУПИТЬ", Vector3(0, -0.17, TV_FACE_Z), STATUS_SIZE,
+		minf(0.00265, 1.43 / open_width), Color("e0b9a5"))
 
 
 func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> Node3D:
@@ -259,26 +272,91 @@ func _build_crossing() -> Node3D:
 
 func _build_city(crossing_house: Node3D) -> void:
 	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
-	_build_backdrop_wall(backdrop)
+	_build_perimeter(backdrop)
+	_build_street(backdrop)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
-	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -24.5), Vector2(1.41, 1.16), -0.20,
+	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,
 		[Color("d9a09a"), Color("e8c2b2"), Color("b68488"), Color("c9989f")], shared)
-	_backdrop_house(backdrop, "SageHouse", Vector3(-1.3, 7.8, -29.7), Vector2(1.09, 1.12), 0.20,
+	_backdrop_house(backdrop, "SageHouse", Vector3(-1.3, 7.8, -32.7), Vector2(1.09, 1.12), 0.20,
 		[Color("9fbcab"), Color("c7d5c0"), Color("7b9e94"), Color("94afb4")], shared)
-	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -28.0), Vector2(1.40, 1.21), 0.16,
+	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -31.0), Vector2(1.40, 1.21), 0.16,
 		[Color("deb797"), Color("edcfb1"), Color("bd998c"), Color("cfab95")], shared)
 
 
-func _build_backdrop_wall(parent: Node3D) -> void:
-	# A painted band of masonry at street level, not another playable barrier.
-	var wall := _group(parent, "BackdropWall", Vector3(0, 0, -49.0))
-	_backdrop_box(wall, Vector3(0, -6.5, 0), Vector3(142, 23, 1.2), Color("788698"))
-	_backdrop_box(wall, Vector3(0, 5.05, 0), Vector3(142.4, 0.70, 1.65), Color("9ba5af"))
-	_backdrop_box(wall, Vector3(0, 4.19, 0.37), Vector3(142.1, 0.34, 0.60), Color("627586"))
-	_backdrop_box(wall, Vector3(0, -0.1, 0.40), Vector3(142.1, 0.24, 0.60), Color("8995a1"))
-	for x in [-60.0, -40.0, -20.0, 0.0, 20.0, 40.0, 60.0]:
-		_backdrop_box(wall, Vector3(x, -6.5, 0.53), Vector3(0.82, 23, 0.55), Color("8e98a5"))
+func _build_perimeter(parent: Node3D) -> void:
+	const NORTH_Z := -49.0
+	const SOUTH_Z := 23.0
+	const CAP_WIDTH := 1.48
+	const BAND_WIDTH := 1.28
+	const BODY := Color("8495a1")
+	const CAP := Color("a3b0b5")
+	const BAND := Color("758895")
+	var perimeter := _group(parent, "Perimeter", Vector3.ZERO)
+	var wall_y := (STREET_Y + WALL_TOP) * 0.5
+	var wall_height := WALL_TOP - STREET_Y
+	var horizontal_span := 2.0 * CITY_WALL_X
+	var center_z := (NORTH_Z + SOUTH_Z) * 0.5
+	var vertical_span := SOUTH_Z - NORTH_Z
+	var opening_north := STREET_Z - PORTAL_HALF_WIDTH
+	var opening_south := STREET_Z + PORTAL_HALF_WIDTH
+	for side in [-1, 1]:
+		var end := _group(perimeter, "North" if side < 0 else "South", Vector3(0, 0, NORTH_Z if side < 0 else SOUTH_Z))
+		_backdrop_box(end, Vector3(0, wall_y, 0), Vector3(horizontal_span + WALL_THICKNESS, wall_height, WALL_THICKNESS), BODY)
+		_backdrop_box(end, Vector3(0, WALL_TOP + 0.19, 0), Vector3(horizontal_span + CAP_WIDTH, 0.38, CAP_WIDTH), CAP)
+		_backdrop_box(end, Vector3(0, -3.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
+		var flank := _group(perimeter, "West" if side < 0 else "East", Vector3(side * CITY_WALL_X, 0, 0))
+		# Butt the side walls against the end walls, and leave the street open below the lintel.
+		var inner_north := NORTH_Z + WALL_THICKNESS * 0.5
+		var inner_south := SOUTH_Z - WALL_THICKNESS * 0.5
+		_backdrop_box(flank, Vector3(0, wall_y, (inner_north + opening_north) * 0.5),
+			Vector3(WALL_THICKNESS, wall_height, opening_north - inner_north), BODY)
+		_backdrop_box(flank, Vector3(0, wall_y, (opening_south + inner_south) * 0.5),
+			Vector3(WALL_THICKNESS, wall_height, inner_south - opening_south), BODY)
+		_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, STREET_Z),
+			Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
+		_backdrop_box(flank, Vector3(0, WALL_TOP + 0.19, center_z), Vector3(CAP_WIDTH, 0.38, vertical_span - CAP_WIDTH), CAP)
+		_backdrop_box(flank, Vector3(0, -3.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
+
+
+func _build_street(parent: Node3D) -> void:
+	const HALF_LENGTH := 42.0
+	const WALK_WIDTH := 0.48
+	const TUNNEL_EDGE := 0.38
+	const TUNNEL_COLOR := Color("596773")
+	var street := _group(parent, "Street", Vector3.ZERO)
+	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, STREET_Z),
+		Vector3(HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), Color("666d77"))
+	for side in [-1, 1]:
+		_backdrop_box(street, Vector3(0, STREET_Y + 0.08, STREET_Z + side * (ROAD_HALF_WIDTH + WALK_WIDTH * 0.5)),
+			Vector3(HALF_LENGTH * 2.0, 0.16, WALK_WIDTH), Color("aca49b"))
+		var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
+		var tunnel := _group(street, "WestTunnel" if side < 0 else "EastTunnel",
+			Vector3(side * (HALF_LENGTH + portal_edge) * 0.5, STREET_Y, STREET_Z))
+		var length := HALF_LENGTH - portal_edge
+		var clearance := PORTAL_CEILING - STREET_Y
+		for edge in [-1, 1]:
+			_backdrop_box(tunnel, Vector3(0, clearance * 0.5, edge * (PORTAL_HALF_WIDTH + TUNNEL_EDGE * 0.5)),
+				Vector3(length, clearance, TUNNEL_EDGE), TUNNEL_COLOR)
+		_backdrop_box(tunnel, Vector3(0, clearance + TUNNEL_EDGE * 0.5, 0),
+			Vector3(length, TUNNEL_EDGE, 2.0 * (PORTAL_HALF_WIDTH + TUNNEL_EDGE)), TUNNEL_COLOR)
+	var marks := MultiMeshInstance3D.new()
+	marks.name = "CenterLine"
+	marks.material_override = _material(Color("c9c0a6"))
+	marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marks.multimesh = MultiMesh.new()
+	marks.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	marks.multimesh.mesh = _cube
+	marks.multimesh.instance_count = 13
+	var dash := Basis.from_scale(Vector3(1.8, 0.006, 0.12))
+	for i in marks.multimesh.instance_count:
+		marks.multimesh.set_instance_transform(i, Transform3D(dash, Vector3(-30.0 + 5.0 * i, ROAD_SURFACE + 0.003, STREET_Z)))
+	street.add_child(marks)
+	var traffic := Node3D.new()
+	traffic.name = "Traffic"
+	traffic.position = Vector3(0, ROAD_SURFACE, STREET_Z)
+	traffic.set_script(preload("res://game/world/street_traffic.gd"))
+	street.add_child(traffic)
 
 
 func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
@@ -341,6 +419,12 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "FarWestPuff", CLOUD_PUFF, Vector3(-106, 54, -111), 33.0)
 	_sky_sprite(near_clouds, "NorthwestStreak", CLOUD_STREAK, Vector3(-86, 24, 45), 24.0)
 	_sky_sprite(near_clouds, "SoutheastPuff", CLOUD_PUFF, Vector3(90, 29, 38), 29.0)
+	_sky_sprite(near_clouds, "FrontHighPuff", CLOUD_PUFF, Vector3(-35, 49, -81), 18.0)
+	_sky_sprite(near_clouds, "RightHighStreak", CLOUD_STREAK, Vector3(68, 48, -79), 23.0)
+	_sky_sprite(far_clouds, "NorthHighPuff", CLOUD_PUFF, Vector3(-51, 85, -142), 28.0)
+	_sky_sprite(far_clouds, "UpperRightPuff", CLOUD_PUFF, Vector3(42, 82, -151), 23.0)
+	_sky_sprite(far_clouds, "SouthWestPuff", CLOUD_PUFF, Vector3(-96, 43, 97), 32.0)
+	_sky_sprite(far_clouds, "SouthHighStreak", CLOUD_STREAK, Vector3(3, 63, 144), 33.0)
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:
@@ -396,6 +480,7 @@ func _build_vents() -> void:
 
 func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float, color: Color) -> Label3D:
 	var label := Label3D.new()
+	label.font = LETTER_FONT
 	label.text = text
 	label.font_size = size
 	label.pixel_size = pixel

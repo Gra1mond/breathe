@@ -1,6 +1,7 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="1"]
+[ext_resource type="Theme" path="res://game/ui/game_theme.tres" id="2"]
 
 [sub_resource type="StyleBoxFlat" id="Badge"]
 content_margin_left = 14.0
@@ -45,6 +46,7 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 mouse_behavior_recursive = 1
+theme = ExtResource("2")
 
 [node name="Inventory" type="HBoxContainer" parent="Display"]
 layout_mode = 1
@@ -73,7 +75,7 @@ theme_override_styles/panel = SubResource("Badge")
 [node name="Amount" type="Label" parent="Display/Balance"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.99, 0.96, 0.90, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 21
 text = "$0.00"
 horizontal_alignment = 2
 
@@ -105,7 +107,7 @@ theme_override_styles/panel = SubResource("Badge")
 [node name="Text" type="Label" parent="Display/Prompt/Hint"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.99, 0.96, 0.90, 1)
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 18
 horizontal_alignment = 1
 
 [node name="Finish" type="PanelContainer" parent="Display"]
@@ -120,6 +122,6 @@ theme_override_styles/panel = SubResource("Badge")
 [node name="Text" type="Label" parent="Display/Finish"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.725, 1, 0.89, 1)
-theme_override_font_sizes/font_size = 19
+theme_override_font_sizes/font_size = 21
 text = "Переход открыт"
 horizontal_alignment = 1
