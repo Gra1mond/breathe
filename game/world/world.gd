@@ -67,6 +67,8 @@ var _bridge_readout: Label3D
 var _wind_time := 0.0
 var _seconds := 0.0
 var _light_tick := 0.0
+var _stack_paints: Array[ShaderMaterial] = []
+var _pulses: Array[Node3D] = []
 var _night := 0.0
 var _twilight := 0.0
 var _roadbed := ShaderMaterial.new()
@@ -78,6 +80,7 @@ var _sky: ProceduralSkyMaterial
 var _environment: Environment
 var _sun: DirectionalLight3D
 var _sun_art: Sprite3D
+var _moon: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
@@ -143,6 +146,12 @@ func _finish_crossing() -> void:
 	_bridge_readout.modulate = MINT
 
 
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.physical_keycode == KEY_N:
+		set_day_seconds(0.0 if _night >= 0.5 else 900.0)
+		get_viewport().set_input_as_handled()
+
+
 func set_day_seconds(seconds: float) -> void:
 	_light_tick = 0.0
 	_seconds = fposmod(seconds, DAY_LENGTH)
@@ -150,6 +159,10 @@ func set_day_seconds(seconds: float) -> void:
 	_twilight = 4.0 * _night * (1.0 - _night)
 	var orbit := TAU * (_seconds + 45.0) / DAY_LENGTH
 	var direction := Vector3(0.74 * cos(orbit), 0.32 + 0.86 * sin(orbit), -1.0)
+	var phase := (_seconds - 900.0) * TAU / DAY_LENGTH
+	_moon.position = Vector3(sin(phase) - 0.25, 0.16 + 0.32*cos(phase), -1.0).normalized() * 110.0
+	_moon.visible = _night > 0.0
+	_moon.modulate.a = _night
 	_sun_art.position = direction.normalized() * 105.0
 	direction.y = maxf(direction.y, 0.18)
 	_sun.basis = Basis.looking_at(-direction)
@@ -213,6 +226,8 @@ func _apply_air() -> void:
 
 
 func _process(delta: float) -> void:
+	if not _pulses.is_empty():
+		_update_pressure()
 	_light_tick += delta
 	if _light_tick >= 0.1:
 		set_day_seconds(_seconds + _light_tick)
@@ -262,7 +277,7 @@ func _build_roof() -> void:
 			Vector3(0.46, 0.006, 0.073), CREAM)
 		chevron.rotation.y = -side * 0.48
 	_gate = _body(roof, "Gate", Vector3(BRIDGE_X, 0, ROOF_EDGE + 0.1))
-	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.15))
+	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.22))
 	_gate_art = _group(_gate, "GateArt", Vector3.ZERO)
 	_box(_gate_art, Vector3(0, 0.53, 0), Vector3(BRIDGE_WIDTH, 0.42, 0.14), INK)
 	_box(_gate_art, Vector3(0, 0.76, 0), Vector3(BRIDGE_WIDTH, 0.075, 0.19), CORAL)
@@ -793,6 +808,8 @@ func _build_sky_art() -> void:
 	var sky_art := _group(self, "SkyIllustrations", Vector3.ZERO)
 	_sun_art = _sky_sprite(sky_art, "CartoonSun", SUN_ART, SUN_DIRECTION.normalized() * 105.0, 18.0)
 	_sun_art.render_priority = -1
+	_moon = _sky_sprite(sky_art, "Moon", preload("res://game/world/moon.svg"), Vector3.ZERO, 36.0)
+	_moon.render_priority = -2
 	# Two distances and angular speeds give the sky subtle parallax without crossing the playable roof.
 	var near_clouds := _group(sky_art, "NearClouds", Vector3.ZERO)
 	var far_clouds := _group(sky_art, "FarClouds", Vector3.ZERO)
@@ -893,8 +910,32 @@ func dispatch_air(revenue: float) -> void:
 	var pulse := preload("res://game/world/air_pulse.gd").new()
 	pulse.name = "AirPulse"
 	$AirStack.add_child(pulse, true)
+	_pulses.append(pulse)
+	pulse.tree_exiting.connect(_pulses.erase.bind(pulse))
 	var intake: Vector3 = $AirKiosk.to_global(Vector3(0.93, 1.28, 0.08))
 	pulse.launch($AirStack.to_local(intake), revenue / preload("res://game/core/balance.gd").BAG_PRICE)
+
+
+func _update_pressure() -> void:
+	# Several inventory slots can be sold before the first pulse reaches the cloud.
+	var waves := PackedVector2Array()
+	for pulse in _pulses:
+		if pulse.pressure.y > 0.0 and waves.size() < 8:
+			waves.append(pulse.pressure)
+	var count := waves.size()
+	waves.resize(8)
+	for paint in _stack_paints:
+		paint.set_shader_parameter("wave_count", count)
+		paint.set_shader_parameter("waves", waves)
+
+
+func _stack_paint(stack: Node3D, tint: Color) -> ShaderMaterial:
+	var paint := ShaderMaterial.new()
+	paint.shader = preload("res://game/world/stack.gdshader")
+	paint.set_shader_parameter("axis", Vector2(stack.global_position.x, stack.global_position.z))
+	paint.set_shader_parameter("tint", tint)
+	_stack_paints.append(paint)
+	return paint
 
 
 func _build_stack() -> void:
@@ -906,20 +947,29 @@ func _build_stack() -> void:
 	shaft.top_radius = 0.39
 	shaft.bottom_radius = 0.56
 	shaft.height = 65.0
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/world/stack.gdshader")
-	shaft.material = paint
-	_add_street_mesh(stack, shaft, Vector3(0,32.6,0))
+	shaft.rings = 325
+	shaft.material = _stack_paint(stack, Color.TRANSPARENT)
+	var tube := MeshInstance3D.new()
+	tube.name = "Shaft"
+	tube.mesh = shaft
+	tube.position.y = 32.6
+	tube.extra_cull_margin = 0.5
+	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stack.add_child(tube)
+	var metal := _stack_paint(stack, INK)
+	var chrome := _stack_paint(stack, EDGE)
 	for level: float in [0.46, 0.65, 2.8, 5.8, 8.8, 11.8, 14.8, 17.8]:
 		var collar := CylinderMesh.new()
 		collar.height = 0.135
 		collar.top_radius = 0.62 - level * 0.003
 		collar.bottom_radius = collar.top_radius
-		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK)
+		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK).material_override = metal
+	var upright := BoxMesh.new()
+	upright.subdivide_height = 64
 	for x: float in [-0.185,0.185]:
-		_box(stack, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE)
+		_mesh(stack, upright, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE).material_override = chrome
 	for i in 32:
-		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE)
+		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE).material_override = chrome
 
 
 func _build_vents() -> void:
@@ -964,7 +1014,7 @@ func _rail(parent: Node3D, at: Vector3, length: float, sideways := false) -> Sta
 	var body := _body(parent, "Guardrail", at)
 	if sideways:
 		body.rotation.y = PI * 0.5
-	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.13))
+	_shape(body, Vector3(0, 0.56, 0), Vector3(length, 1.12, 0.22))
 	_box(body, Vector3(0, 1.08, 0), Vector3(length, 0.09, 0.12), INK)
 	_box(body, Vector3(0, 1.126, 0), Vector3(length, 0.014, 0.085), EDGE)
 	_box(body, Vector3(0, 0.57, 0), Vector3(length, 0.05, 0.055), INK)

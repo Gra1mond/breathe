@@ -373,7 +373,7 @@ func _view_over_rail() -> bool:
 	camera.rotation = Vector3(-1.1, PI, 0)
 	for i in 30:
 		await physics_frame
-	_expect(camera.global_position.z > 5.5 and _player.position.z < 5.1, "Взгляд за перила")
+	_expect(camera.global_position.z > 5.1 and camera.global_position.z < 5.39, "Камера остаётся внутри ограждения")
 	camera.rotation = Vector3.ZERO
 	for i in 30:
 		await physics_frame
