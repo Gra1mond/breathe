@@ -11,6 +11,7 @@ var state := State.new()
 
 func _ready() -> void:
 	state.changed.connect(_refresh)
+	state.sold.connect(hud.confirm_sale)
 	player.focus_changed.connect(_update_hint)
 	player.bind(state)
 	_refresh()
@@ -19,11 +20,16 @@ func _ready() -> void:
 func _refresh() -> void:
 	world.set_air(state.air_percent)
 	hands.set_fill(state.slots[state.selected])
+	hands.set_air(state.air_percent)
 	hud.refresh(state.slots, state.selected, state.money)
 	if state.bridge_open:
 		world.open_bridge()
 		hud.finish()
 	else:
+		if state.money >= state.bridge_price:
+			hud.set_objective("Купите переход у панели")
+		else:
+			hud.set_objective("Переход · $%.2f" % state.bridge_price)
 		_update_hint(player.focus)
 
 
@@ -33,7 +39,7 @@ func _update_hint(target: StringName) -> void:
 	var hint: String
 	match target:
 		&"bridge":
-			var price := String.num(state.bridge_price, 2)
+			var price := "%.2f" % state.bridge_price
 			if state.money < state.bridge_price:
 				hint = "Переход · $%s — не хватает денег" % price
 			else:
@@ -45,7 +51,7 @@ func _update_hint(target: StringName) -> void:
 			if fill < 0.0:
 				hint = "1   Выбрать пакет"
 			elif fill >= 1.0:
-				hint = "Пакет полон · Подойдите к ларьку"
+				hint = "Пакет полон · Подойдите к киоску «Приём воздуха»"
 			elif fill == 0.0:
 				hint = "Удерживайте E, чтобы собрать воздух"
 			else:

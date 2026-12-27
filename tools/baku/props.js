@@ -1,19 +1,23 @@
 import { ball, block, cylinder, loft, material, mesh, plate, tube } from './rooftop.js';
 
 for (const [key,name,hex,rough,metal] of [
+  ['skySage','Faded blue-green render','6F8F8A',.94,0], ['skyRose','Faded pink render','A78081',.94,0],
+  ['skyClay','Faded buff render','A79886',.94,0], ['skyGlazing','Muted distant glazing','728993',.92,0],
+  ['screen','Smoked petrol display glass','263e48',.43,0], ['tire','Soft graphite rubber','333743',.90,0],
+  ['carEnamel','Dusty coral coach paint','AD6358',.52,.04], ['tailLamp','Soft red tail lens','CE6D55',.42,0],
   ['uiInk','Indigo trim','29364C',.76,0], ['cream','Canvas ivory','FFF2D9',.88,0],
-  ['mint','Seafoam enamel','8BE1CE',.56,.12], ['coral','Oxide coral paint','DF7E71',.70,0],
-  ['teal','Deep petrol paint','326369',.68,.08], ['bluegray','Blue-grey enamel','8EA4B0',.60,.08],
+  ['mint','Seafoam enamel','8BE1CE',.56,.12], ['coral','Oxide coral paint','C76E5F',.70,0],
+  ['teal','Deep petrol paint','27585D',.68,.08], ['bluegray','Blue-grey enamel','8EA4B0',.60,.08],
   ['pale','Warm zinc','E0E6E6',.53,.17], ['cedar','Warm composite decking','CAAB91',.83,0],
-  ['shopBody','Ochre storefront enamel','E5AA44',.72,0],
-  ['shopCrown','Pale gold sign enamel','F1D792',.68,0],
-  ['shopTrim','Dark ochre storefront trim','BE7933',.76,0],
+  ['shopBody','Ochre storefront enamel','C69456',.72,0],
+  ['shopCrown','Pale gold sign enamel','E9C893',.68,0],
+  ['shopTrim','Dark ochre storefront trim','996546',.76,0],
   ['brick2','Sunlit clay','E9A288',.93,0],
   ['limestone','Warm sandstone','F5D1A3',.90,0], ['shadow','Plum facade recess','805664',.90,0],
   ['pane','Petrol window glass','5F9BAA',.55,.10], ['paneLit','Amber window glass','E1B379',.60,0],
   ['glint','Painted blue reflections','A9CFD0',.72,0], ['clayDark','Clay in shadow','BF6A61',.92,0],
   ['foliage','Dusty jade leaves','588D72',.88,0], ['foliageLight','Sunlit jade leaves','8CB885',.88,0],
-  ['film','Sea-glass pouch film','90E0D9',.31,0], ['seal','Deep aqua welded tape','288D91',.53,0],
+  ['film','Sea-glass pouch film','8CD9D1',.31,0], ['seal','Deep aqua welded tape','288D91',.53,0],
   ['gusset','Aqua fold tint','5EBABD',.56,0], ['filmLight','Soft film reflection','D9FFF3',.45,0],
   ['zip','Butter-yellow resealable strip','F4CE70',.51,0],
   ['roseWall','Pink stucco','EF988D',.91,0], ['roseStone','Peach plaster bands','FAC3A7',.92,0],
@@ -40,6 +44,13 @@ export function kiosk(part) {
   B('Counter cabinet',[0,-.04,.475],[3.15,.73,.95],'teal',.048);
   B('Recessed toe kick',[0,-.05,.095],[3.19,.78,.19],'uiInk',.022);
   B('Ivory rounded counter',[0,-.05,1.13],[3.28,.82,.14],'cream',.049);
+  B('Inspection tray',[.93,-.079,1.216],[.57,.48,.034],'bluegray',.014);
+  B('Tray inset',[.93,-.079,1.236],[.49,.40,.021],'uiInk',.008);
+  for (const x of [.78,.86,.94,1.02,1.10])
+    B('Pressed tray ridge',[x,-.079,1.249],[.025,.34,.008],'teal',.003);
+  B('Pressure reader case',[1.30,.025,1.271],[.19,.25,.15],'teal',.025,.17);
+  B('Pressure reader face',[1.30,-.101,1.297],[.132,.022,.065],'screen',.009);
+  B('Pressure reader indicator',[1.30,-.115,1.297],[.081,.011,.015],'mint',.004);
   B('Enamel edge under worktop',[0,-.047,1.015],[3.17,.80,.064],'coral',.022);
   B('Recessed sign panel',[0,-.428,.62],[2.50,.052,.355],'uiInk',.015,0,0,1);
   for(const s of [-1,1]) {
@@ -75,6 +86,13 @@ export function shopFacade() {
   B('Silver window frame',[0,-.895,1.57],[1.42,.50,1.05],'pale',.022);
   B('Dark closed glazing',[0,-1.145,1.57],[1.22,.035,.84],'uiInk',.006);
   B('Silver center mullion',[0,-1.163,1.57],[.06,.04,.84],'pale',.006);
+  for (const x of [-.32,.32]) {
+    B('Closed shutter inset',[x,-1.174,1.57],[.51,.032,.73],'teal',.011);
+    for(let i=0;i<8;i++)
+      B('Pressed shutter rib',[x,-1.193,1.25+i*.092],[.50,.018,.018],'bluegray',0);
+  }
+  B('Closed plaque housing',[0,-1.198,1.56],[.535,.055,.194],'uiInk',.018);
+  B('Closed plaque face',[0,-1.229,1.56],[.498,.021,.156],'shopCrown',.009);
   B('Ivory window sill',[0,-1.03,1.04],[1.49,.54,.11],'cream',.022);
   B('Blank crown plaque',[0,-1.18,2.60],[1.48,.28,.24],'cream',.022);
 }
@@ -85,6 +103,8 @@ export function bridge() {
     const y=(n-5.5)*3.68/12;
     B('Replaceable ribbed tread',[0,y,-.029],[1.57,.285,.058],n%2?'cedar':'cream',.013);
     B('Grip groove',[0,y+.055,-.003],[1.48,.011,.006],'cedar',.002);
+    if(n===0 || n===11)
+      B('Threshold marker',[0,y,-.002],[1.37,.041,.013],'mint',.005);
   }
   for(const s of [-1,1]) {
     B('Rolled side stringer',[s*.852,0,-.025],[.096,3.66,.089],'mint',.023);
@@ -246,4 +266,69 @@ export function house() {
     cylinder('Short roof pipe',[x,.93,.25],.10,.50,'teal',false,16);
     cylinder('Spun rain cap',[x,.93,.515],.15,.080,'bluegray',false,16);
   }
+}
+
+export function skyline() {
+  // A low-detail block beyond the traffic tunnels. The nearest houses carry the facade detail.
+  const buildings = [
+    [-16,2,6,6,12,'skySage'], [-9,-3,6,7,17,'skyClay'],
+    [-2,1,7,6,14,'skyRose'], [6,-3,6,6,20,'skySage'],
+    [12,2,5,7,13,'skyClay'], [18,-2,5,7,16,'skyRose'],
+  ];
+  for (const [x,y,w,d,h,facade] of buildings) {
+    B('Masonry block',[x,y,h/2],[w,d,h],facade,.06);
+    B('Parapet cornice',[x,y,h],[w+.24,d+.24,.25],'bluegray',.035);
+    B('Roof service room',[x+w*.15,y+.5,h+.65],[w*.32,d*.42,1.3],facade,.045);
+    for (const side of [-1,1]) {
+      for (let floor=3;floor<h-1;floor+=2.45) {
+        for (const col of [-.29,0,.29]) {
+          B('Window recess',[x+w*col,y+side*d*.5,floor],[.88,.085,1.15],'shadow',0);
+          B('Window pane',[x+w*col,y+side*(d*.5+.047),floor+.035],[.71,.025,.91],'skyGlazing',0);
+        }
+      }
+    }
+  }
+}
+
+export function ledTv() {
+  B('Rolled graphite housing',[0,.035,0],[1.60,.14,.96],'uiInk',.045,0,0,3);
+  B('Blue grey bezel',[0,-.033,0],[1.557,.048,.908],'bluegray',.020,0,0,3);
+  B('Recessed display glass',[0,-.049,.011],[1.491,.030,.838],'screen',.012,0,0,3);
+  B('Lower enamel lip',[0,-.056,-.432],[1.47,.025,.052],'uiInk',.012);
+  B('Stand socket',[0,.06,-.447],[.35,.17,.095],'uiInk',.020);
+  for(const x of [.627,.676]) B('Status lamp',[x,-.072,-.423],[.025,.009,.014],'mint',.004);
+  for(const x of [-.61,.61]) B('Rear inset',[x,.106,-.08],[.14,.017,.32],'teal',.007);
+}
+
+export function cartoonCar() {
+  // +X faces traffic flow. The light centres match street_traffic.gd.
+  B('Rounded coach body', [0,0,.68], [2.16,1.56,.64], 'carEnamel',.16,0,0,4);
+  B('Graphite rocker panel', [0,0,.469], [2.11,1.54,.18], 'uiInk',.05);
+  B('Pale rounded roof', [-.21,0,1.21], [1.32,1.27,.79], 'cream',.17,0,0,4);
+  B('Front windshield', [.39,0,1.28], [.18,1.10,.44], 'pane',.07,0,-.18,3);
+  B('Rear window', [-.846,0,1.30], [.075,1.00,.38], 'pane',.033);
+  for (const side of [-1,1]) {
+    const y=side*.665;
+    B('Side door glass',[.07,y,1.32],[.55,.055,.41],'pane',.019);
+    B('Rear quarter glass',[-.56,y,1.32],[.46,.055,.40],'pane',.019);
+    B('Window sill',[-.22,side*.683,1.08],[1.21,.046,.048],'uiInk',.012);
+    B('Door handle',[.06,side*.778,.932],[.116,.035,.038],'cream',.009);
+    for(const x of [-.675,.675]) {
+      cylinder('Rounded tire',[x,side*.677,.31],.31,.24,'tire',true,20);
+      cylinder('Pressed hub cap',[x,side*.803,.31],.16,.024,'pale',true,16);
+    }
+    B('Headlamp lens',[1.071,side*.52,.92],[.059,.22,.123],'cream',.022);
+    B('Rear lamp lens',[-1.077,side*.51,.85],[.043,.21,.115],'tailLamp',.018);
+  }
+  B('Front bumper',[1.061,0,.515],[.126,1.39,.133],'bluegray',.036);
+  B('Rear bumper',[-1.061,0,.515],[.126,1.39,.133],'bluegray',.036);
+  B('Front grille',[1.076,0,.744],[.047,.72,.16],'uiInk',.018);
+}
+
+export function screenPedestal() {
+  B('Weighted rubber foot',[0,.03,.044],[.60,.45,.088],'uiInk',.036);
+  B('Rounded folded base',[0,.03,.098],[.53,.39,.083],'teal',.028);
+  B('Enamel upright',[0,.08,.54],[.177,.191,.914],'teal',.025);
+  B('Inset front seam',[0,-.015,.53],[.095,.019,.743],'bluegray',.007);
+  B('Screen mount collar',[0,.081,.955],[.268,.252,.098],'uiInk',.033);
 }

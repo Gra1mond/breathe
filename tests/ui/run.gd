@@ -160,7 +160,9 @@ func _test_layout() -> bool:
 		var prompt := hint.get_global_rect()
 		var cash := balance.get_global_rect()
 		ok = _expect(reticle.get_global_rect().get_center().distance_to(center) <= 1.0, "Прицел по центру экрана") and ok
-		ok = _expect(screen.encloses(prompt) and prompt.get_center().distance_to(Vector2(center.x, dimensions.y * 0.55)) <= 1.0, "Подсказка целиком на экране и по центру на 55%%: %s" % prompt) and ok
+		ok = _expect(screen.encloses(prompt) and absf(prompt.get_center().x - center.x) <= 1.0 \
+			and prompt.position.y > center.y and prompt.end.y < row.position.y,
+			"Подсказка по центру над инвентарём и вне прицела: %s" % prompt) and ok
 		ok = _expect(screen.encloses(row) and row.position.y >= dimensions.y * 0.88 and absf(row.get_center().x - center.x) <= 1.0, "Ячейки под рабочей зоной рук") and ok
 		ok = _expect(screen.encloses(cash) and cash.end.x >= dimensions.x - 20 and cash.position.y <= 20, "Баланс в верхнем правом углу") and ok
 		if widest_hint == 0.0:

@@ -1,7 +1,7 @@
 // Baku 0.7.5 — run in a fresh session with this directory as script root.
-// params.out is absolute; params.preview adds turnarounds; params.houseOnly exports the house and its editable scene.
+// params.out is a directory inside the script root; params.preview adds turnarounds; params.houseOnly exports the house and its editable scene.
 import { batch, vent } from './rooftop.js';
-import { bag, bridge, house, kiosk, shopFacade } from './props.js';
+import { bag, bridge, cartoonCar, house, kiosk, ledTv, screenPedestal, shopFacade, skyline } from './props.js';
 
 const startup = {Camera:'CAMERA', Cube:'MESH', Light:'LIGHT'};
 const initial = Array.from(D.objects);
@@ -19,7 +19,11 @@ const assets = [
     [0,.1,1.5], [2.55,5.0,2.03]],
   ['house',[['Fire-escape house',house]], [0,0,-8.45], [13,28,11]],
   ['shop_facade', [['Barrel storefront', shopFacade]], [0,0,1.42], [2.6,5.0,2.4]],
-  ['vent',[['Twin-stack roof ventilation',vent]]],
+  ['led_tv',[['LED TV',ledTv]], [0,0,0], [1.35,2.4,.84]],
+  ['screen_pedestal',[['Screen pedestal',screenPedestal]], [0,0,.50], [1.1,1.75,.95]],
+  ['cartoon_car',[['CartoonCar',cartoonCar]], [0,0,.78], [2.4,3.8,1.8]],
+  ['skyline',[['Distant masonry block',skyline]]],
+  ['vent',[['Twin-stack roof ventilation',vent]], [0,0,.64], [1.3,2.1,1.25]],
 ];
 const result={};
 for(const [id, parts,target,offset] of assets) {

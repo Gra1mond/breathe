@@ -77,6 +77,7 @@ func _route() -> bool:
 	var start_light := sun.light_energy
 	var amount: Label = main.hud.get_node("Display/Balance/Amount")
 	var finish: Control = main.hud.get_node("Display/Finish")
+	var receipt: Label = main.hud.get_node("Display/Sale")
 	var bar: ProgressBar = main.hud.get_node("Display/Inventory").get_child(0).get_node("Fill")
 	var bag: Node2D = main.hands.get_node("Overlay/Artwork/Bag")
 	var gate: Node3D = main.world.get_node("Roof/Gate")
@@ -166,6 +167,8 @@ func _route() -> bool:
 	await _hold(KEY_E)
 	_check(state.money == 100.0 and amount.text == "$100.00" and bar.ratio == 0.0,
 		"Продажа у прилавка даёт ровно стоимость перехода")
+	_check(receipt.text == "+$0.05" and receipt.modulate.a > 0.0,
+		"Квитанция показывает точную цену последнего пакета")
 
 	await _hold(KEY_D, 126)
 	await _hold(KEY_5)

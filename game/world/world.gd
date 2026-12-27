@@ -6,13 +6,17 @@ const VENT := preload("res://game/models/vent.glb")
 const KIOSK := preload("res://game/models/kiosk.glb")
 const SHOP_FACADE := preload("res://game/models/shop_facade.glb")
 const BRIDGE := preload("res://game/models/bridge.glb")
+const SKYLINE := preload("res://game/models/skyline.glb")
 const HOUSE := preload("res://game/models/house.glb")
 const LED_TV := preload("res://game/models/led_tv.glb")
+const SCREEN_PEDESTAL := preload("res://game/models/screen_pedestal.glb")
 const CLOUD_PUFF := preload("res://game/world/cloud_puff.svg")
 const CLOUD_STREAK := preload("res://game/world/cloud_streak.svg")
 const SUN_ART := preload("res://game/world/cartoon_sun.svg")
 const LETTER_FONT := preload("res://game/ui/fonts/semibold.tres")
 const STREET_LIGHT := preload("res://game/world/street_light.gdshader")
+const ROOF_FINISH := preload("res://game/world/roof_finish.gdshader")
+const VENT_WISP := preload("res://game/world/vent_wisp.gdshader")
 const STREET_GLOW := preload("res://game/world/street_glow.gdshader")
 const BRIDGE_OPEN_TEXT := "ПРОХОД ОТКРЫТ"
 
@@ -31,7 +35,7 @@ const PORTAL_HALF_WIDTH := 3.2
 const PORTAL_CEILING := ROAD_SURFACE + 3.4
 const CITY_WALL_X := 34.0
 const WALL_THICKNESS := 1.2
-const WALL_TOP := 12.0
+const WALL_TOP := -9.0
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
@@ -45,7 +49,7 @@ const EDGE := Color("94a5ae")
 const ROAD_COLOR := Color("666d77")
 const STREET_LAMP_COLOR := Color("ffc778")
 const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
-const TV_FACE_Z := 0.025
+const TV_FACE_Z := 0.075
 
 var _materials: Dictionary[Color, StandardMaterial3D] = {}
 var _cube := BoxMesh.new()
@@ -65,6 +69,7 @@ var _sun: DirectionalLight3D
 var _sun_art: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _guards: Array[Sprite3D] = []
+var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
 var _street_lights: Array[ShaderMaterial] = []
 
@@ -127,22 +132,25 @@ func _apply_air() -> void:
 	var percent := snappedf(_air, 0.01)
 	var loss := (100.0 - percent) / 90.0
 	_air_readout.text = "%.2f%%" % percent
-	_sun.light_color = Color("f3e5d5").lerp(Color("adc3eb"), loss)
-	_environment.ambient_light_color = Color("e2e3ed").lerp(Color("aab6cf"), loss)
-	_environment.ambient_light_energy = lerpf(0.65, 0.33, loss)
-	_sky.sky_top_color = Color("819db0").lerp(Color("586375"), loss)
-	_sky.sky_horizon_color = Color("b3cbd3").lerp(Color("a1aab6"), loss)
+	_sun.light_color = Color("f8e9d8").lerp(Color("bed0f0"), loss)
+	_environment.ambient_light_color = Color("deeaf1").lerp(Color("b2c2d5"), loss)
+	_environment.ambient_light_energy = lerpf(0.65, 0.43, loss)
+	_sky.sky_top_color = Color("73a0b9").lerp(Color("576476"), loss)
+	_sky.sky_horizon_color = Color("c4d9d8").lerp(Color("a3acb7"), loss)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.004, 0.017, loss)
+	_environment.fog_density = lerpf(0.007, 0.019, loss)
 	for lights in _street_lights:
 		lights.set_shader_parameter(&"dimming", loss)
 	_sun_art.modulate = Color(0.87, 0.85, 0.80, 0.74).lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
-	var cloud_tint := Color("d7dde5").lerp(Color("a3acbf"), loss)
+	var cloud_tint := Color(0.94, 0.96, 0.97, 0.85).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
-			cloud.modulate = cloud_tint
+			cloud.modulate = cloud_tint * (0.90 if layer == _cloud_layers[1] else 1.0)
+	for guard in _guards:
+		guard.modulate = Color(1.0, 0.98, 0.95).lerp(Color(0.85, 0.89, 0.96), loss)
+	_vent_wisp.set_shader_parameter("tint", Color("ecfaf6").lerp(Color("afbed1"), loss))
 	for material in _house_materials:
 		var color := _house_materials[material]
 		var gray := color.get_luminance()
@@ -167,14 +175,18 @@ func _process(delta: float) -> void:
 
 func _build_roof() -> void:
 	var roof := _group(self, "Roof", Vector3.ZERO)
-	_solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("dfb8a6"))
+	var floor := _solid(roof, "Floor", Vector3(0, -0.24, 0.4), Vector3(16, 0.48, 10.4), Color("c9a995"))
+	var finish := ShaderMaterial.new()
+	finish.shader = ROOF_FINISH
+	floor.material_override = finish
+	floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("d1a391"))
 	var ground := _box(roof, Vector3(0, STREET_Y - 0.20, 0), Vector3(800, 0.4, 800), Color("82a9b8"))
 	var ground_material := ground.material_override as StandardMaterial3D
 	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
-		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("cba799"))
+		_box(roof, Vector3(x, 0.001, 0.4), Vector3(0.022, 0.002, 10.12), Color("b69a88"))
 	for z in [-2.2, 0.4, 3.0]:
 		_box(roof, Vector3(0, 0.003, z), Vector3(15.65, 0.002, 0.023), Color("cba799"))
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
@@ -184,6 +196,13 @@ func _build_roof() -> void:
 	var right := BRIDGE_X + BRIDGE_WIDTH * 0.5
 	_rail(roof, Vector3((left - 8.0) * 0.5, 0, ROOF_EDGE + 0.1), left + 8.0)
 	_rail(roof, Vector3((right + 8.0) * 0.5, 0, ROOF_EDGE + 0.1), 8.0 - right)
+	for side: float in [-1.0, 1.0]:
+		var edge := BRIDGE_X + side * (BRIDGE_WIDTH * 0.5 + 0.08)
+		_box(roof, Vector3(edge, 0.006, ROOF_EDGE + 0.72), Vector3(0.055, 0.006, 1.18), CREAM)
+	for side: float in [-1.0, 1.0]:
+		var chevron := _box(roof, Vector3(BRIDGE_X + side * 0.19, 0.008, ROOF_EDGE + 0.84),
+			Vector3(0.46, 0.006, 0.073), CREAM)
+		chevron.rotation.y = -side * 0.48
 	_gate = _body(roof, "Gate", Vector3(BRIDGE_X, 0, ROOF_EDGE + 0.1))
 	_shape(_gate, Vector3(0, 0.55, 0), Vector3(BRIDGE_WIDTH, 1.1, 0.15))
 	_gate_art = _group(_gate, "GateArt", Vector3.ZERO)
@@ -225,7 +244,8 @@ func _build_shop_facade() -> void:
 	const SIGN := "МАГАЗИН"
 	const FONT_SIZE := 72
 	var width := LETTER_FONT.get_string_size(SIGN, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("8F4D38"))
+	_letter(shop, SIGN, Vector3(0, 2.60, 1.325), FONT_SIZE, minf(0.004, 1.25 / width), Color("794e42"))
+	_letter(shop, "ЗАКРЫТО", Vector3(0, 1.56, 1.244), 54, 0.00220, INK)
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
@@ -255,6 +275,7 @@ func _build_air_board() -> void:
 
 func _build_bridge_panel() -> void:
 	var panel := _body(self, "BridgePanel", Vector3(5.35, 0, -4.12), "bridge")
+	panel.rotation.y = -0.22
 	var screen := _add_standing_tv(panel, 1.49, 0.82)
 	_letter(screen, "МОСТ", Vector3(0, 0.15, TV_FACE_Z), 88, 0.00335, CREAM)
 	const STATUS_SIZE := 56
@@ -267,8 +288,10 @@ func _add_standing_tv(body: StaticBody3D, height: float, width_scale: float) -> 
 	_shape(body, Vector3(0, height, -0.012), Vector3(1.6, 0.96, 0.135) * width_scale)
 	var pedestal_height := height - 0.41 * width_scale
 	_shape(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.24, pedestal_height, 0.24))
-	_box(body, Vector3(0, 0.052, -0.025), Vector3(0.64, 0.104, 0.48), INK)
-	_box(body, Vector3(0, pedestal_height * 0.5, -0.025), Vector3(0.16, pedestal_height, 0.18), INK)
+	var pedestal := SCREEN_PEDESTAL.instantiate() as Node3D
+	pedestal.scale.y = pedestal_height
+	pedestal.position.z = -0.025
+	body.add_child(pedestal)
 	var screen := _group(body, "Screen", Vector3(0, height, 0))
 	screen.scale = Vector3.ONE * width_scale
 	screen.add_child(LED_TV.instantiate())
@@ -302,6 +325,8 @@ func _build_crossing() -> Node3D:
 func _build_city(crossing_house: Node3D) -> void:
 	var backdrop := _group(self, "CityBackdrop", Vector3.ZERO)
 	_build_perimeter(backdrop)
+	_build_skyline(backdrop)
+	_build_street_frontage(backdrop)
 	var streets := _group(backdrop, "Streets", Vector3.ZERO)
 	var lamp_glow := PlaneMesh.new()
 	lamp_glow.size = Vector2(1.8, 1.8)
@@ -319,6 +344,35 @@ func _build_city(crossing_house: Node3D) -> void:
 		[Color("9fbcab"), Color("c7d5c0"), Color("7b9e94"), Color("94afb4")], shared)
 	_backdrop_house(backdrop, "PeachHouse", Vector3(20.0, 5.0, -31.0), Vector2(1.40, 1.21), 0.16,
 		[Color("deb797"), Color("edcfb1"), Color("bd998c"), Color("cfab95")], shared)
+
+
+func _build_skyline(parent: Node3D) -> void:
+	var skyline := _group(parent, "Skyline", Vector3.ZERO)
+	# The street portals stay concealed by the retaining walls below roof level.
+	# City blocks above them break the silhouette at several depths.
+	for side in 4:
+		var row := _group(skyline, "District", Vector3.ZERO)
+		row.rotation.y = side * PI * 0.5
+		for i in range(-1, 2):
+			var block := SKYLINE.instantiate() as Node3D
+			block.position = Vector3(i * 42.0 + side * 3.0, STREET_Y, -65.0 - absf(i) * 7.0)
+			block.rotation.y = 0.08 * (i + side)
+			block.scale = Vector3(1.0, 1.08 + 0.21 * posmod(i + side, 3), 1.16)
+			row.add_child(block)
+	for building in skyline.find_children("*", "MeshInstance3D", true, false):
+		(building as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_street_frontage(parent: Node3D) -> void:
+	var frontage := _group(parent, "StreetFrontage", Vector3.ZERO)
+	for row in [Vector3(-11, STREET_Y, 20.60), Vector3(11, STREET_Y, -22.70),
+			Vector3(-11, STREET_Y, -8.65), Vector3(11, STREET_Y, 9.0)]:
+		var block := SKYLINE.instantiate() as Node3D
+		block.position = row
+		block.scale = Vector3(0.94, 0.41, 0.36)
+		frontage.add_child(block)
+	for building: MeshInstance3D in frontage.find_children("*", "MeshInstance3D", true, false):
+		building.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _build_perimeter(parent: Node3D) -> void:
@@ -363,6 +417,12 @@ func _build_street(parent: Node3D, street_index: int, street_z: float, lamp_glow
 	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
 	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, 0),
 		Vector3(STREET_HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), ROAD_COLOR)
+	for side: float in [-1.0, 1.0]:
+		var curb_z := side * (ROAD_HALF_WIDTH + 0.105)
+		_backdrop_box(street, Vector3(0, ROAD_SURFACE + 0.045, curb_z),
+			Vector3(66.0, 0.15, 0.21), Color("bba697"))
+		_backdrop_box(street, Vector3(0, ROAD_SURFACE + 0.018, curb_z + side * 0.62),
+			Vector3(66.0, 0.16, 1.03), Color("a39389"))
 	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
 	var length := STREET_HALF_LENGTH - portal_edge
 	var clearance := PORTAL_CEILING - STREET_Y
@@ -474,7 +534,6 @@ func _build_sky_art() -> void:
 	_sky_sprite(near_clouds, "WestPuff", CLOUD_PUFF, Vector3(-43, 23, -72), 28.0)
 	_sky_sprite(near_clouds, "EastStreak", CLOUD_STREAK, Vector3(32, 16, -80), 23.0)
 	_sky_sprite(near_clouds, "BackPuff", CLOUD_PUFF, Vector3(28, 25, 81), 30.0).flip_h = true
-	_sky_sprite(far_clouds, "HighStreak", CLOUD_STREAK, Vector3(-18, 64, -129), 31.0)
 	_sky_sprite(far_clouds, "EastPuff", CLOUD_PUFF, Vector3(105, 31, -107), 36.0).flip_h = true
 	_sky_sprite(far_clouds, "WestStreak", CLOUD_STREAK, Vector3(-125, 45, 24), 38.0).flip_h = true
 	_sky_sprite(far_clouds, "SouthStreak", CLOUD_STREAK, Vector3(51, 20, 116), 27.0)
@@ -484,16 +543,13 @@ func _build_sky_art() -> void:
 	_sky_sprite(far_clouds, "FarWestPuff", CLOUD_PUFF, Vector3(-106, 54, -111), 33.0)
 	_sky_sprite(near_clouds, "NorthwestStreak", CLOUD_STREAK, Vector3(-86, 24, 45), 24.0)
 	_sky_sprite(near_clouds, "SoutheastPuff", CLOUD_PUFF, Vector3(90, 29, 38), 29.0)
-	_sky_sprite(near_clouds, "FrontHighPuff", CLOUD_PUFF, Vector3(-35, 49, -81), 18.0)
-	_sky_sprite(near_clouds, "RightHighStreak", CLOUD_STREAK, Vector3(68, 48, -79), 23.0)
 	_sky_sprite(far_clouds, "NorthHighPuff", CLOUD_PUFF, Vector3(-51, 85, -142), 28.0)
 	_sky_sprite(far_clouds, "UpperRightPuff", CLOUD_PUFF, Vector3(42, 82, -151), 23.0)
 	_sky_sprite(far_clouds, "SouthWestPuff", CLOUD_PUFF, Vector3(-96, 43, 97), 32.0)
 	_sky_sprite(far_clouds, "SouthHighStreak", CLOUD_STREAK, Vector3(3, 63, 144), 33.0)
 
 	# Broad banks alternate with open patches at mid elevations and near the zenith.
-	_sky_sprite(far_clouds, "NorthBank", CLOUD_STREAK, Vector3(6, 78, -111), 72.0)
-	_sky_sprite(near_clouds, "NorthBankPuff", CLOUD_PUFF, Vector3(24, 54, -69), 35.0).flip_h = true
+	_sky_sprite(far_clouds, "NorthBank", CLOUD_STREAK, Vector3(6, 78, -111), 63.0)
 	_sky_sprite(far_clouds, "EastBank", CLOUD_PUFF, Vector3(99, 98, -37), 79.0)
 	_sky_sprite(near_clouds, "EastUpperStreak", CLOUD_STREAK, Vector3(62, 83, -1), 35.0)
 	_sky_sprite(far_clouds, "SouthBank", CLOUD_STREAK, Vector3(35, 99, 91), 70.0).flip_h = true
@@ -515,6 +571,7 @@ func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, wid
 	sprite.position = at
 	sprite.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sprite.double_sided = false
+	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	sprite.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(sprite)
 	return sprite
@@ -534,8 +591,8 @@ func _build_light() -> void:
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.fog_enabled = true
-	_environment.fog_height = -8.0
-	_environment.fog_height_density = 0.75
+	_environment.fog_height = -13.0
+	_environment.fog_height_density = 0.070
 	_environment.fog_sky_affect = 0.0
 	node.environment = _environment
 	add_child(node)
@@ -545,7 +602,9 @@ func _build_light() -> void:
 	_sun.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 	_sun.shadow_enabled = true
 	_sun.shadow_opacity = 0.58
-	_sun.shadow_blur = 2.1
+	_sun.shadow_blur = 2.4
+	_sun.shadow_bias = 0.15
+	_sun.shadow_normal_bias = 2.8
 	_sun.light_angular_distance = 1.6
 	_sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	_sun.directional_shadow_max_distance = 24.0
@@ -554,10 +613,21 @@ func _build_light() -> void:
 
 func _build_vents() -> void:
 	var vents := _group(self, "Ventilation", Vector3.ZERO)
+	_vent_wisp = ShaderMaterial.new()
+	_vent_wisp.shader = VENT_WISP
+	var wisp := QuadMesh.new()
+	wisp.size = Vector2(1.65, 1.1)
+	wisp.material = _vent_wisp
 	for at in [Vector3(-5.6, 0, 0.15), Vector3(6.6, 0, 1.7)]:
 		var vent := _body(vents, "Vent", at)
 		_shape(vent, Vector3(0, 0.62, 0), Vector3(1.22, 1.24, 0.98))
 		vent.add_child(VENT.instantiate())
+		var exhaust := MeshInstance3D.new()
+		exhaust.name = "Exhaust"
+		exhaust.mesh = wisp
+		exhaust.position = Vector3(0.09, 1.79, -0.07)
+		exhaust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		vent.add_child(exhaust)
 
 
 func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float, color: Color) -> Label3D:
@@ -568,6 +638,7 @@ func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float,
 	label.pixel_size = pixel
 	label.modulate = color
 	label.outline_size = 0
+	label.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	label.position = at
 	parent.add_child(label)
 	return label
@@ -618,10 +689,10 @@ func _shape(parent: CollisionObject3D, at: Vector3, size: Vector3) -> void:
 	parent.add_child(collider)
 
 
-func _solid(parent: Node3D, title: String, at: Vector3, size: Vector3, color: Color) -> void:
+func _solid(parent: Node3D, title: String, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
 	var body := _body(parent, title, at)
 	_shape(body, Vector3.ZERO, size)
-	_box(body, Vector3.ZERO, size, color)
+	return _box(body, Vector3.ZERO, size, color)
 
 
 func _material(color: Color) -> StandardMaterial3D:

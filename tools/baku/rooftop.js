@@ -21,12 +21,12 @@ function material(key, name, hex, roughness, metallic = 0) {
   inputs.get('Metallic').default_value = metallic;
   M[key] = m;
 }
-material('plinth', 'Terracotta coated plinth', '9C726A', .79);
+material('plinth', 'Terracotta coated plinth', '86716A', .79);
 material('rubber', 'Graphite gaskets', '26323D', .86);
-material('body', 'Blue green enamel', '638387', .56, .16);
+material('body', 'Blue green enamel', '537578', .56, .16);
 material('panel', 'Deep enamel', '3F6469', .6, .12);
-material('metal', 'Galvanised steel', '93AEAE', .43, .47);
-material('edge', 'Rolled steel highlights', 'BBCBC6', .4, .42);
+material('metal', 'Galvanised steel', '8EA5A6', .57, .33);
+material('edge', 'Rolled steel highlights', 'B2C4C1', .51, .33);
 material('amber', 'Ochre service plate', 'DBAA61', .66);
 
 function seal(ob, key, smooth = false) {

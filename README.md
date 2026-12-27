@@ -39,7 +39,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/integration/run.gd
 
 Интеграционная проверка использует тестовую цену перехода, чтобы пройти весь путь за одну продажу. Для приёмки с реальной ценой $100 замените путь на `res://tests/acceptance/run.gd`. В ней ускорены только промежуточные продажи.
 
-Дом, киоск, мост, вентиляция и отдельный пакет сделаны в Baku 0.7.5. Из `tools/baku/` модели можно пересобрать в новой сессии командой `ba --session breathe-export script art_pass.js --root . --params '{"out":"/absolute/export-directory"}'`. На Windows укажите абсолютный путь с прямыми косыми чертами, например `C:/exports/breathe`. Добавьте `"preview":true` для ракурсов и `"houseOnly":true`, чтобы экспортировать только дом в GLB и редактируемый `.blend`. Охранники рисуются в SVG; для игры Baku не нужен.
+Модели можно пересобрать в Baku 0.7.5. Создайте папку для результата и запустите из корня проекта `ba --session breathe-export script tools/baku/art_pass.js --root . --params '{"out":"build/models"}'`. Папка `out` должна находиться внутри корня скрипта. Добавьте `"preview":true` для ракурсов и `"houseOnly":true`, чтобы экспортировать только дом в GLB и редактируемый `.blend`. Охранники рисуются в SVG; для игры Baku не нужен.
 
 ## Сборка
 

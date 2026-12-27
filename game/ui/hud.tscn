@@ -79,6 +79,30 @@ theme_override_font_sizes/font_size = 21
 text = "$0.00"
 horizontal_alignment = 2
 
+[node name="Sale" type="Label" parent="Display"]
+modulate = Color(1, 1, 1, 0)
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -192.0
+offset_top = 65.0
+offset_right = -20.0
+theme_override_colors/font_color = Color(0.78, 1, 0.91, 1)
+theme_override_colors/font_outline_color = Color(0.075, 0.11, 0.19, 1)
+theme_override_constants/outline_size = 5
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 2
+
+[node name="Objective" type="PanelContainer" parent="Display"]
+layout_mode = 1
+offset_left = 16.0
+offset_top = 16.0
+theme_override_styles/panel = SubResource("Badge")
+
+[node name="Text" type="Label" parent="Display/Objective"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.89, 0.96, 0.94, 1)
+theme_override_font_sizes/font_size = 17
+
 [node name="Reticle" type="Panel" parent="Display"]
 layout_mode = 1
 anchor_left = 0.5
@@ -94,9 +118,11 @@ theme_override_styles/panel = SubResource("Dot")
 [node name="Prompt" type="CenterContainer" parent="Display"]
 layout_mode = 1
 anchor_left = 0.5
-anchor_top = 0.55
+anchor_top = 1.0
 anchor_right = 0.5
-anchor_bottom = 0.55
+anchor_bottom = 1.0
+offset_top = -108.0
+offset_bottom = -71.0
 use_top_left = true
 
 [node name="Hint" type="PanelContainer" parent="Display/Prompt"]

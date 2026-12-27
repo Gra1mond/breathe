@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, depth_draw_never;
+render_mode unshaded, depth_draw_never;
 
 uniform float travel;
 uniform float dimming;
@@ -52,5 +52,6 @@ void fragment() {
 	vec3 road = mix(asphalt * (1.0 - 0.12 * tire_tracks), paint, max(stripe, edge * 0.7));
 	vec3 light = lamp_color * (0.48 * lamps) + headlight_color * (0.46 * headlights);
 	ALBEDO = (road * 0.83 + light) * mix(1.0, 0.78, dimming);
-	ALPHA = min(0.82, 0.025 + lamps * 0.70 + headlights * 0.61);
+	float marking = max(stripe, edge * 0.7);
+	ALPHA = min(0.90, 0.25 + marking * 0.46 + lamps * 0.38 + headlights * 0.32);
 }

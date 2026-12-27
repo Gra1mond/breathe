@@ -1,6 +1,7 @@
 extends RefCounted
 
 signal changed()
+signal sold(revenue: float)
 
 const Balance = preload("res://game/core/balance.gd")
 
@@ -60,6 +61,7 @@ func sell() -> float:
 	_money_error = (total - money) - credit
 	money = total
 	changed.emit()
+	sold.emit(revenue)
 	return revenue
 
 
