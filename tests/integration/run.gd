@@ -119,6 +119,10 @@ func _run() -> void:
 	await _ticks(2)
 	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
 	var stack := main.world.get_node("AirStack") as Node3D
+	var ladder := stack.get_node_or_null("LadderRungs") as MultiMeshInstance3D
+	var rail := stack.get_node_or_null("LadderLeft") as MeshInstance3D
+	_check(rail != null and rail.position.y + rail.scale.y * 0.5 >= 28.0 \
+		and ladder != null and ladder.multimesh.instance_count >= 90, "Лестница доходит до облаков")
 	_check(not stack.has_node("AirPulse"), "До продажи труба не активна")
 	var air_before: float = main.state.air_percent
 	_check(is_equal_approx(air_before, 99.99), "Воздух убывает при сборе")

@@ -964,12 +964,36 @@ func _build_stack() -> void:
 		collar.top_radius = 0.62 - level * 0.003
 		collar.bottom_radius = collar.top_radius
 		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK).material_override = metal
+	# Follow the taper to the same fade-out height as the shaft.
+	const TOP := 61.0
+	const BASE := 0.3
+	const PITCH := 0.31
+	const TAPER := 0.17 / 65.0
 	var upright := BoxMesh.new()
-	upright.subdivide_height = 64
+	upright.subdivide_height = 320
+	var middle := (TOP + BASE) * 0.5
 	for x: float in [-0.185,0.185]:
-		_mesh(stack, upright, Vector3(x, 5.4, 0.63), Vector3(0.037,10.2,0.039), EDGE).material_override = chrome
-	for i in 32:
-		_box(stack, Vector3(0,0.65 + 0.31*i,0.636), Vector3(0.41,0.032,0.036), EDGE).material_override = chrome
+		var rail := _mesh(stack, upright, Vector3(x, middle, 0.63 - middle*TAPER),
+			Vector3(0.037, TOP - BASE, 0.039), EDGE)
+		rail.name = "LadderLeft" if x < 0 else "LadderRight"
+		rail.rotation.x = -atan(TAPER)
+		rail.material_override = chrome
+		rail.extra_cull_margin = 0.5
+	var steps := MultiMesh.new()
+	steps.transform_format = MultiMesh.TRANSFORM_3D
+	var rung := BoxMesh.new()
+	rung.size = Vector3(0.41, 0.032, 0.036)
+	steps.mesh = rung
+	steps.instance_count = floori((TOP - 0.65) / PITCH) + 1
+	for i in steps.instance_count:
+		var y := 0.65 + PITCH*i
+		steps.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, y, 0.636 - y*TAPER)))
+	var ladder := MultiMeshInstance3D.new()
+	ladder.name = "LadderRungs"
+	ladder.multimesh = steps
+	ladder.material_override = chrome
+	ladder.extra_cull_margin = 0.5
+	stack.add_child(ladder)
 
 
 func _build_vents() -> void:
