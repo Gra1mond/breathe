@@ -50,7 +50,6 @@ const CREAM := Color("f4e9d4")
 const MINT := Color("b1ded0")
 const CORAL := Color("c48f86")
 const EDGE := Color("94a5ae")
-const ROAD_COLOR := Color("666d77")
 const STREET_LAMP_COLOR := Color("ffc778")
 const STREET_LAMP_LAYOUT := Vector3(30.0, 12.0, 1.65)
 const TV_FACE_Z := 0.315
@@ -70,6 +69,7 @@ var _seconds := 0.0
 var _light_tick := 0.0
 var _night := 0.0
 var _twilight := 0.0
+var _roadbed := ShaderMaterial.new()
 var _mist := ShaderMaterial.new()
 var _facades: Array[ShaderMaterial] = []
 var _warm_lights: Array[OmniLight3D] = []
@@ -183,6 +183,8 @@ func _apply_air() -> void:
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
 	_mist.set_shader_parameter("tint", _sky.sky_horizon_color)
+	_roadbed.set_shader_parameter("fog_color", _sky.sky_horizon_color)
+	_roadbed.set_shader_parameter("night", _night)
 	_environment.fog_light_color = _sky.sky_horizon_color
 	_environment.fog_density = lerpf(0.0048, 0.015, loss)
 	_walk.set_lighting(_night, loss, _sky.sky_horizon_color)
@@ -237,8 +239,9 @@ func _build_roof() -> void:
 	floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_box(roof, Vector3(0, -9.2, 0.4), Vector3(15.7, 17.5, 10.1), Color("d1a391"))
 	var ground := _box(roof, Vector3(0, STREET_Y - 0.20, 0), Vector3(800, 0.4, 800), Color("82a9b8"))
-	var ground_material := ground.material_override as StandardMaterial3D
-	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_roadbed.shader = preload("res://game/world/roadbed.gdshader")
+	_roadbed.set_shader_parameter("streets", Vector3(STREET_ZS[0], STREET_ZS[1], STREET_ZS[2]))
+	ground.material_override = _roadbed
 	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for x in [-5.25, -2.63, 0.0, 2.63, 5.25]:
 		_box(roof, Vector3(x, 0.004, 0.4), Vector3(0.022, 0.008, 10.12), Color("a99682"))
@@ -664,8 +667,6 @@ func _build_street(parent: Node3D, street_index: int, street_z: float) -> void:
 	const TUNNEL_EDGE := 0.38
 	const TUNNEL_COLOR := Color("596773")
 	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
-	_backdrop_box(street, Vector3(0, ROAD_SURFACE - 0.06, 0),
-		Vector3(STREET_HALF_LENGTH * 2.0, 0.12, ROAD_HALF_WIDTH * 2.0), ROAD_COLOR)
 	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
 	var length := STREET_HALF_LENGTH - portal_edge
 	var clearance := PORTAL_CEILING - STREET_Y

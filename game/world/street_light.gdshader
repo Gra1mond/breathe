@@ -63,5 +63,5 @@ void fragment() {
 	if (avenue) {
 		fade *= smoothstep(-48.4, -44.2, world_position.y) * (1.0 - smoothstep(17.2, 22.4, world_position.y));
 	}
-	ALPHA = fade * (0.46 + 0.21 * night + 0.16 * max(beams, lamps)) * (avenue ? 1.0 : 1.0 - smoothstep(27.0, 34.0, abs(p.x)));
+	ALPHA = fade * (0.57 + 0.16 * night + 0.16 * max(beams, lamps)) * (avenue ? 1.0 : 1.0 - smoothstep(27.0, 34.0, abs(p.x)));
 }
