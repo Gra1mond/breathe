@@ -1,10 +1,9 @@
 extends Node3D
-signal delivered
 
 const DELAY := 0.86
 const TRANSIT := 3.65
 const FINISH := DELAY + TRANSIT
-var _length: float
+var _route: Curve3D
 
 var pressure := Vector2.ZERO
 var _elapsed := 0.0
@@ -15,8 +14,8 @@ var _bands: Array[MeshInstance3D] = []
 var _wisps: Array[MeshInstance3D] = []
 
 
-func launch(intake: Vector3, volume: float, length_m: float) -> void:
-	_length = length_m
+func launch(intake: Vector3, volume: float, route: Curve3D) -> void:
+	_route = route
 	_intake = intake
 	_strength = lerpf(0.53, 1.0, clampf(volume, 0, 1))
 	_lamp.light_color = Color("7dfaff")
@@ -57,21 +56,23 @@ func launch(intake: Vector3, volume: float, length_m: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed >= FINISH:
-		delivered.emit()
 		queue_free()
 		return
 	var t := clampf((_elapsed - DELAY) / TRANSIT, 0, 1)
-	var distance := t * _length
-	var envelope := smoothstep(0, 0.055, t) * (1.0 - smoothstep(0.92, 1.0, t))
+	# Slow over the roof, then accelerate down the facade.
+	var distance := _route.get_baked_length() * (0.32*t + 0.68*t*t*t)
+	var envelope := smoothstep(0, 0.055, t) * (1.0 - smoothstep(0.66, 0.94, t))
 	pressure = Vector2(distance, envelope * _strength)
 	var charging := _elapsed < DELAY
-	_lamp.position = _intake if charging else Vector3.UP * distance
+	_lamp.position = _intake if charging else _route.sample_baked(distance, true)
 	_lamp.omni_range = 1.28 if charging else 2.4
 	_lamp.light_energy = _strength * (sin(PI*_elapsed/DELAY) if charging else 3.2 * envelope)
 	for i in _bands.size():
 		var ring := _bands[i]
-		ring.position.y = distance - i * 0.34
-		ring.visible = ring.position.y > 0
+		var at := distance - i * 0.34
+		ring.visible = at > 0
+		ring.transform = _route.sample_baked_with_rotation(maxf(0, at), true)
+		ring.rotate_object_local(Vector3.RIGHT, PI/2)
 		var radius := 1.0 + pressure.y * 0.49 * exp(-1.36 * pow(i * 0.34, 2))
 		ring.scale = Vector3(radius, 3.0 - i*0.7, radius)
 		(ring.material_override as StandardMaterial3D).albedo_color.a = (1.0 - 0.19*i) * envelope
@@ -87,7 +88,9 @@ func _process(delta: float) -> void:
 			puff.scale = Vector3.ONE * 0.15 * _strength
 			opacity = 0.86*sin(PI*u)
 		else:
-			puff.position = radial * (0.32 + seed*0.08) + Vector3.UP * (distance - seed*1.15)
+			var at := maxf(0, distance - seed*1.15)
+			var frame := _route.sample_baked_with_rotation(at, true)
+			puff.position = frame * (Vector3(radial.x,radial.z,0) * (0.32 + seed*0.08))
 			puff.scale = Vector3.ONE * 0.16
-			opacity = envelope * (1.0-seed) * smoothstep(0, 0.5, puff.position.y)
+			opacity = envelope * (1.0-seed) * smoothstep(0, 0.5, at)
 		(puff.material_override as ShaderMaterial).set_shader_parameter("opacity", opacity)

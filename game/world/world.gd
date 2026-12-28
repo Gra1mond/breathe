@@ -90,12 +90,7 @@ var _moon: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _register: Label3D
 var _needle: Node3D
-var stored_air := 0.0
-var _reserve_display: Label3D
-var _glass: ShaderMaterial
-var _surge: Tween
-var _line_length: float
-var _delivery_line: Node3D
+var _delivery_line: Path3D
 var _gauge_motion: Tween
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
@@ -114,7 +109,7 @@ func _ready() -> void:
 	var crossing_house := _build_crossing()
 	_build_city(crossing_house)
 	_build_vents()
-	_build_reserve()
+	_build_delivery_line()
 	_build_light()
 	_build_sky_art()
 	for point in [Vector3(-2.65, 2.45, -2.5), Vector3(5, 2.2, -3.4), Vector3(-5.4, 2.6, -1.5)]:
@@ -1185,20 +1180,7 @@ func dispatch_air(revenue: float) -> void:
 	)
 	var intake: Vector3 = $AirKiosk.to_global(Vector3(0.93, 1.28, 0.08))
 	var volume: float = revenue / preload("res://game/core/balance.gd").BAG_PRICE
-	pulse.delivered.connect(_receive_air.bind(volume), CONNECT_ONE_SHOT)
-	pulse.launch(_delivery_line.to_local(intake), volume, _line_length)
-
-
-func _receive_air(volume: float) -> void:
-	stored_air += volume
-	_reserve_display.text = "%.2f" % stored_air
-	# Compress the scale so even the first bag is visible in a long playthrough.
-	_glass.set_shader_parameter("level", stored_air / (stored_air + 6.0))
-	if _surge:
-		_surge.kill()
-	_glass.set_shader_parameter("surge", 1.0)
-	_surge = create_tween()
-	_surge.tween_property(_glass, "shader_parameter/surge", 0.0, 1.4)
+	pulse.launch(_delivery_line.to_local(intake), volume, _delivery_line.curve)
 
 
 func _update_pressure() -> void:
@@ -1213,72 +1195,91 @@ func _update_pressure() -> void:
 	_pipe_material.set_shader_parameter("waves", waves)
 
 
-func _build_reserve() -> void:
-	var tank := _body($Crossing/Neighbor, "AirReserve", Vector3(-0.46, 0, -1.12))
-	_shape(tank, Vector3(0, 2.25, 0), Vector3(2.14, 4.5, 2.14))
-	var drum := CylinderMesh.new()
-	drum.radial_segments = 64
-	drum.rings = 0
-	var steel := _material(EDGE).duplicate() as StandardMaterial3D
-	steel.metallic = 0.62
-	steel.roughness = 0.29
-	var enamel := Color("25575c")
-	for y: float in [0.48, 4.07]:
-		_mesh(tank, drum, Vector3.UP * y, Vector3(2.22, 0.24, 2.22), enamel)
-		for dy: float in [-0.20, 0.20]:
-			_mesh(tank, drum, Vector3.UP * (y+dy), Vector3(2.28, 0.042, 2.28), EDGE).material_override = steel
-		for i in 12:
-			var pin := Vector3(sin(i*PI/6), 0, cos(i*PI/6)) * 1.104
-			_mesh(tank, SphereMesh.new(), pin + Vector3.UP*y, Vector3.ONE * 0.092, Color("d2a35e"))
-	_mesh(tank, drum, Vector3.UP * 0.13, Vector3(2.12, 0.13, 2.12), INK)
-	_mesh(tank, SphereMesh.new(), Vector3.UP * 4.27, Vector3(2.1, 0.65, 2.1), enamel)
-	for x: float in [-0.97, 0.97]:
-		for z: float in [-0.43, 0.43]:
-			_mesh(tank, drum, Vector3(x, 2.27, z), Vector3(0.083, 1.59, 0.083), EDGE).material_override = steel
-	var glass := _mesh(tank, drum, Vector3.UP*2.275, Vector3(2.03, 1.565, 2.03), MINT)
-	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_glass = ShaderMaterial.new()
-	_glass.shader = preload("res://game/world/flask.gdshader")
-	var texture := NoiseTexture2D.new()
-	texture.seamless = true
-	texture.noise = FastNoiseLite.new()
-	_glass.set_shader_parameter("frost", texture)
-	glass.material_override = _glass
-	for i in 21:
-		var width := 0.27 if i % 5 == 0 else 0.13
-		var mark := _box(tank, Vector3(0, 0.83 + i*0.145, 1.02), Vector3(width, 0.024, 0.012), CREAM)
-		mark.rotate_y(0.48)
-		mark.position = mark.position.rotated(Vector3.UP, 0.48)
-	_box(tank, Vector3(0, 0.56, 1.075), Vector3(1.43, 0.61, 0.16), INK)
-	_letter(tank, "РЕЗЕРВ", Vector3(0, 0.70, 1.165), 52, 0.0043, CREAM)
-	_reserve_display = _letter(tank, "0.00", Vector3(0, 0.43, 1.165), 56, 0.0047, MINT)
-	var start := Vector3(0.94, 3.51, -0.55)
-	_mesh($AirKiosk, drum, start - Vector3.UP*0.37, Vector3(0.44, 0.37, 0.44), enamel)
-	_mesh($AirKiosk, drum, start - Vector3.UP*0.44, Vector3(0.64, 0.06, 0.64), EDGE).material_override = steel
-	_mesh($AirKiosk, SphereMesh.new(), start, Vector3.ONE*0.57, enamel)
-	_delivery_line = _group($AirKiosk, "DeliveryLine", start)
-	var end := tank.global_position + Vector3.UP*4.07
-	_delivery_line.look_at(end)
-	_delivery_line.rotate_object_local(Vector3.RIGHT, -PI/2)
-	_line_length = _delivery_line.global_position.distance_to(end) - 1.0
-	var shaft := CylinderMesh.new()
-	shaft.radial_segments = 24
-	shaft.top_radius = 0.20
-	shaft.bottom_radius = 0.20
-	shaft.height = _line_length
-	shaft.rings = 128
+func _build_delivery_line() -> void:
+	_delivery_line = Path3D.new()
+	_delivery_line.name = "DeliveryLine"
+	$AirKiosk.add_child(_delivery_line)
+	var route := Curve3D.new()
+	_delivery_line.curve = route
+	# Local to the kiosk. Round the three elbows with quarter-circle cubic arcs.
+	var handle := 0.41 * 0.552285
+	var right := Vector3.RIGHT * handle
+	var back := Vector3.FORWARD * handle
+	var origin := Vector3(1.47, 1.46, -0.46)
+	route.add_point(origin)
+	route.add_point(Vector3(1.91, 1.46, -0.46), Vector3.ZERO, right)
+	route.add_point(Vector3(2.32, 1.46, -0.87), -back)
+	route.add_point(Vector3(2.32, 1.46, -2.04), Vector3.ZERO, back)
+	route.add_point(Vector3(2.73, 1.46, -2.45), -right)
+	route.add_point(Vector3(4.62, 1.46, -2.45), Vector3.ZERO, right)
+	route.add_point(Vector3(5.03, 1.05, -2.45), Vector3.UP * handle)
+	route.add_point(Vector3(5.03, -19.0, -2.45))
+	var length := route.get_baked_length()
+	var steps := ceili(length / 0.075)
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	const SIDES := 24
+	for row in steps + 1:
+		var distance := length * row / steps
+		var frame := route.sample_baked_with_rotation(distance, true)
+		for col in SIDES + 1:
+			var angle := TAU * col / SIDES
+			var normal := frame.basis * Vector3(cos(angle), sin(angle), 0)
+			surface.set_normal(normal)
+			surface.set_uv(Vector2(float(col) / SIDES, distance))
+			surface.add_vertex(frame.origin + normal * 0.18)
+			if row and col:
+				var i := row * (SIDES + 1) + col
+				for index in [i-SIDES-2, i-SIDES-1, i, i-SIDES-2, i, i-1]:
+					surface.add_index(index)
 	_pipe_material = ShaderMaterial.new()
 	_pipe_material.shader = preload("res://game/world/stack.gdshader")
-	_pipe_material.set_shader_parameter("length_m", _line_length)
-	shaft.material = _pipe_material
+	var rust := NoiseTexture2D.new()
+	rust.seamless = true
+	rust.noise = FastNoiseLite.new()
+	_pipe_material.set_shader_parameter("wear", rust)
+	surface.set_material(_pipe_material)
 	var tube := MeshInstance3D.new()
 	tube.name = "Shaft"
-	tube.mesh = shaft
-	tube.position.y = _line_length / 2
-	tube.extra_cull_margin = 0.13
+	tube.mesh = surface.commit()
+	tube.extra_cull_margin = 0.15
 	_delivery_line.add_child(tube)
-	for y: float in [0.3, _line_length - 0.15]:
-		_mesh(_delivery_line, drum, Vector3.UP*y, Vector3(0.56, 0.075, 0.56), EDGE).material_override = steel
+	var metal := _material(Color("596168")).duplicate() as StandardMaterial3D
+	metal.metallic = 0.58
+	metal.roughness = 0.52
+	var drum := CylinderMesh.new()
+	drum.rings = 0
+	drum.radial_segments = 24
+	for distance: float in [0.09, 0.35, 1.21, 2.15, 3.2, 4.65, 5.85, 7.5, 9.5]:
+		var joint := _group(_delivery_line, "Clamp", Vector3.ZERO)
+		joint.transform = route.sample_baked_with_rotation(distance, true)
+		var flange := distance < 0.1 or distance == 3.2 or distance == 5.85
+		var width := 0.49 if flange else 0.408
+		var band := _mesh(joint, drum, Vector3.ZERO, Vector3(width, 0.055, width), INK)
+		band.rotation.x = PI/2
+		band.material_override = metal
+		if flange:
+			for j in 8:
+				var a := TAU*j/8
+				var bolt := _mesh(joint, drum, Vector3(cos(a),sin(a),0)*0.215, Vector3(0.033,0.076,0.033), Color("a37448"))
+				bolt.rotation.x = PI/2
+		else:
+			_box(joint, Vector3(0,0.198,0), Vector3(0.082,0.047,0.083), Color("835135"))
+	# Riveted repair plates on the outside of the two straight runs.
+	for distance: float in [1.73, 3.92, 6.62]:
+		var patch := _group(_delivery_line, "RepairPlate", Vector3.ZERO)
+		patch.transform = route.sample_baked_with_rotation(distance, true)
+		patch.rotate_object_local(Vector3.FORWARD, 0.65)
+		_box(patch, Vector3(0,0.175,0), Vector3(0.165,0.032,0.32), Color("926349"))
+		for x: float in [-0.059, 0.059]:
+			for z: float in [-0.132, 0.132]:
+				_mesh(patch, drum, Vector3(x,0.194,z), Vector3(0.024,0.008,0.024), EDGE)
+	for x: float in [2.91, 4.36]:
+		_box(_delivery_line, Vector3(x, 1.13, -2.25), Vector3(0.084,0.09,0.52), INK)
+		_box(_delivery_line, Vector3(x, 1.21, -2.45), Vector3(0.084,0.18,0.09), INK)
+	var guard := _body(_delivery_line, "PipeGuard", Vector3.ZERO)
+	_shape(guard, Vector3(2.32,1.46,-1.47), Vector3(0.37,0.37,1.94))
+	_shape(guard, Vector3(1.89,1.46,-0.46), Vector3(0.84,0.37,0.37))
 
 
 func _air_particles(parent: Node3D, at: Vector3, chimney: bool) -> void:

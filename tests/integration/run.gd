@@ -160,17 +160,25 @@ func _run() -> void:
 	if shaft == null:
 		_check(false, "У трубы нет деформируемого ствола")
 	else:
-		var paint := shaft.mesh.material as ShaderMaterial
+		var paint := shaft.get_active_material(0) as ShaderMaterial
 		_check(paint.get_shader_parameter("wave_count") > 0, "При продаже стенки трубы расширяются")
 	await _ticks(300)
 	if shaft != null:
-		_check(shaft.mesh.material.get_shader_parameter("wave_count") == 0, "После доставки труба сужается")
+		_check(shaft.get_active_material(0).get_shader_parameter("wave_count") == 0, "После доставки труба сужается")
 	_check(not stack.has_node("AirPulse"), "Доставка завершается")
-	_check(main.world.get("stored_air") == 1.0, "Один полный пакет доставлен в накопитель")
+	_check(not main.world.has_node("Crossing/Neighbor/AirReserve"), "На соседней крыше нет колбы")
+	if not stack is Path3D:
+		_check(false, "У трубы должен быть маршрут")
+		quit(1)
+		return
+	var route := (stack as Path3D).curve
+	var end := stack.to_global(route.sample_baked(route.get_baked_length()))
+	_check(end.y < -10 and end.z < -4.8 and end.x < 3, "Труба спускается за перилами до моста")
 	main.world.dispatch_air(0.025)
 	main.world.dispatch_air(0.05)
-	_check(main.world.stored_air == 1.0, "В пути объём ещё не зачислен")
-	await _ticks(300)
-	_check(is_equal_approx(main.world.stored_air, 2.5), "Две доставки учитывают частичный пакет")
+	await _ticks(90)
+	_check(shaft.get_active_material(0).get_shader_parameter("wave_count") == 2, "Обе волны движутся по трубе")
+	await _ticks(200)
+	_check(not stack.has_node("AirPulse"), "Повторная продажа завершена")
 	print("integration: ошибок: ", failures)
 	quit(1 if failures else 0)
