@@ -344,10 +344,7 @@ func _fit_counters() -> void:
 	for x: float in [-1.46, 1.46]:
 		_box(stall, Vector3(x, 1.79, -0.5), Vector3(0.083, 1.71, 0.86), steel)
 		_box(stall, Vector3(x, 2.19, 0.30), Vector3(0.055, 0.93, 0.055), INK)
-	for y: float in [1.50, 2.08]:
-		_box(stall, Vector3(0, y, -0.75), Vector3(2.94, 0.052, 0.39), wood)
-		for x: float in [-1.21, -0.8, 0.08, 0.93, 1.27]:
-			_carton(stall, Vector3(x, y+0.03, -0.72), 0.302, CREAM if x < 0 else MINT)
+	_fit_intake_storage(stall, wood, steel)
 	_box(stall, Vector3(0, 2.54, -0.36), Vector3(2.26, 0.068, 0.10), INK)
 	_box(stall, Vector3(0, 2.513, -0.30), Vector3(2.17, 0.035, 0.048), CREAM)
 	# Mechanical gauge between the two workstations.
@@ -375,6 +372,9 @@ func _fit_counters() -> void:
 	# Receipt book and adding machine.
 	_box(stall, Vector3(-0.74, 1.22, 0.21), Vector3(0.37, 0.039, 0.31), CREAM)
 	_box(stall, Vector3(-0.88, 1.242, 0.21), Vector3(0.022, 0.012, 0.31), CORAL)
+	for i in 5:
+		_box(stall, Vector3(-0.72, 1.241, 0.105 + i * 0.045), Vector3(0.222, 0.003, 0.006), steel)
+	_box(stall, Vector3(-0.50, 1.21, 0.21), Vector3(0.018, 0.019, 0.225), CORAL).rotation.y = -0.23
 	_box(stall, Vector3(-1.22, 1.30, 0.12), Vector3(0.4, 0.2, 0.38), steel)
 	_box(stall,Vector3(-1.22,1.417,0.05),Vector3(0.29,0.048,0.18),steel)
 	_box(stall, Vector3(-1.22, 1.482, 0.05), Vector3(0.39, 0.11, 0.24), INK)
@@ -448,6 +448,53 @@ func _fit_counters() -> void:
 	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
 	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
 	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
+
+
+func _fit_intake_storage(stall: Node3D, wood: Color, steel: Color) -> void:
+	var stock := _group(stall, "IntakeStorage", Vector3.ZERO)
+	var crate := preload("res://game/models/wooden.glb")
+	var parcel := preload("res://game/models/cardboard.glb")
+	# Narrow racks leave a clear backdrop behind both faces.
+	for side: float in [-1, 1]:
+		var rack := _group(stock, "Rack", Vector3(side * 1.195, 0, -0.675))
+		for x: float in [-0.212, 0.212]:
+			_box(rack, Vector3(x, 1.862, -0.237), Vector3(0.028, 1.285, 0.06), steel)
+			_box(rack, Vector3(x, 1.862, 0.206), Vector3(0.028, 1.285, 0.035), INK)
+		for y: float in [1.245, 1.665, 2.085]:
+			_box(rack, Vector3(0, y, 0), Vector3(0.445, 0.04, 0.46), wood)
+			_box(rack, Vector3(0, y, 0.23), Vector3(0.45, 0.046, 0.018), steel)
+			_box(rack, Vector3(0, y, 0.242), Vector3(0.123, 0.026, 0.007), CREAM)
+		_stock_item(rack, parcel, Vector3(0, 1.383, 0), 0.15)
+		var crate_y := 2.105 if side < 0 else 1.685
+		_stock_item(rack, crate, Vector3(0, crate_y - 0.019, 0), 0.17)
+		if side < 0:
+			_stock_item(rack, parcel, Vector3(0, 1.814, 0), 0.165)
+		else:
+			for i in 4:
+				var x := i * 0.09 - 0.135
+				var tint: Color = [MINT, CREAM, CORAL, steel][i]
+				_box(rack, Vector3(x, 2.265, 0.068), Vector3(0.08, 0.32, 0.27), tint)
+				_box(rack, Vector3(x, 2.32, 0.205), Vector3(0.058, 0.075, 0.006), CREAM)
+				_box(rack, Vector3(x, 2.19, 0.205), Vector3(0.035, 0.02, 0.006), INK)
+
+	_box(stock, Vector3(0, 1.715, -0.745), Vector3(0.49, 0.045, 0.37), wood)
+	var cylinder := CylinderMesh.new()
+	cylinder.radial_segments = 16
+	cylinder.rings = 0
+	for x: float in [-0.105, 0.105]:
+		var tank := _group(stock, "Tank", Vector3(x, 1.738, -0.72))
+		var enamel := Color("36928b") if x < 0 else Color("cf6945")
+		_mesh(tank, cylinder, Vector3(0, 0.208, 0), Vector3(0.164, 0.208, 0.164), enamel)
+		_mesh(tank, SphereMesh.new(), Vector3(0, 0.415, 0), Vector3(0.164, 0.136, 0.164), enamel)
+		_mesh(tank, cylinder, Vector3(0, 0.28, 0), Vector3(0.167, 0.041, 0.167), CREAM)
+		_mesh(tank, cylinder, Vector3(0, 0.497, 0), Vector3(0.056, 0.035, 0.056), wood)
+		_box(tank, Vector3(0, 0.535, 0), Vector3(0.119, 0.026, 0.043), CORAL)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0, 2.42, -0.34)
+	lamp.light_color = Color("ffe3bc")
+	lamp.light_energy = 0.68
+	lamp.omni_range = 2.15
+	stock.add_child(lamp)
 
 
 func _stock_item(parent: Node3D, scene: PackedScene, at: Vector3, factor: float) -> void:
