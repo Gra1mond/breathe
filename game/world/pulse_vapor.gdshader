@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
 
+#include "res://game/world/vapor.gdshaderinc"
 uniform float opacity;
 
 void vertex() {
@@ -13,5 +14,5 @@ void fragment() {
 	vec2 p = UV*2.0-1.0;
 	float r = dot(p,p);
 	ALBEDO = mix(vec3(0.96,1.0,1.0),vec3(0.34,0.88,0.98),smoothstep(0.0,1.0,r));
-	ALPHA = opacity * 0.76 * (1.0 - smoothstep(0.01,1.0,r));
+	ALPHA = opacity * 0.91 * vapor_density(p,TIME*2.6 + MODEL_MATRIX[3].y) * (1.0 - smoothstep(0.76,1.0,r));
 }

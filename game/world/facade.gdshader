@@ -1,7 +1,10 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://game/world/room.gdshaderinc"
+varying float parallax;
 
 uniform int style;
+uniform bool curved = false;
 uniform sampler2D color_map : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D surface_map : repeat_enable, filter_linear_mipmap;
@@ -24,11 +27,18 @@ void vertex() {
 	float spacing = style == 0 ? 1.65 : (style == 4 ? 3.2 : 2.45);
 	float columns = max(1.0, floor(width / spacing + 0.5));
 	vec3 position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	vec3 to_eye = normalize(CAMERA_POSITION_WORLD - position);
+	parallax = end_wall ? to_eye.z : to_eye.x;
 	stone_uv = vec2(end_wall ? position.z : position.x, -position.y) / 3.15;
 	grid = vec2((0.5 + (end_wall ? VERTEX.z : VERTEX.x)) * columns,
 		(0.5 - VERTEX.y) * length(MODEL_MATRIX[1].xyz) / 2.6);
+	if (curved) {
+		float circumference = length(MODEL_MATRIX[0].xyz) * 2.9;
+		grid.x = UV.x * round(circumference / spacing);
+		stone_uv.x = UV.x * round(circumference / 3.15);
+	}
 	wall_face = 1.0 - abs(NORMAL.y);
-	building_id = MODEL_MATRIX[3].xz + vec2(NORMAL.x + NORMAL.z * 2.0, 0.0);
+	building_id = MODEL_MATRIX[3].xz + vec2(curved ? 0.0 : NORMAL.x + NORMAL.z * 2.0, 0.0);
 }
 
 // Intersect the pixel footprint with a rectangle in the current window bay.
@@ -77,14 +87,20 @@ void fragment() {
 
 	// Stable per-bay color. Resolve lit panes only while the window spans several pixels.
 	vec2 cell = floor(grid) + floor(building_id * 5.0) * vec2(17.0, 11.0);
-	vec3 hash = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
-	hash += dot(hash, hash.yzx + 33.33);
-	float chance = fract((hash.x + hash.y) * hash.z);
+	float chance = room_seed(cell);
 	float occupancy = 0.048 * sin(TIME * 0.09 + chance * 319.0);
 	float lamp = smoothstep(0.95 - night * 0.21, 0.99 - night * 0.21, chance + occupancy);
 	vec3 glow = mix(amber, honey, smoothstep(0.87, 1.0, chance));
 	float readable_lamp = 1.0 - smoothstep(0.13, 0.46, pixel_span);
-	EMISSION = glow * glazing * lamp * lamps * night * 0.79 * readable_lamp * wall_face;
+	float lit = glazing * lamp * lamps * night * readable_lamp * wall_face;
+	float detail = 1.0 - smoothstep(0.055,0.154,pixel_span);
+	if (lit * detail > 0.001) {
+		vec2 uv = (fract(grid) - 0.5) / (size * 2.0) + 0.5;
+		vec3 room = apartment(uv,room_seed(cell+vec2(147.0,41.0)),max(0.009,pixel_span),parallax,TIME,fract(chance*36.7));
+		glow = mix(glow, room * 1.24, detail);
+	}
+	ALBEDO *= 1.0 - 0.74 * lit;
+	EMISSION = glow * lit * 0.87;
 	float window = wall_face * glazing * readable;
 	ROUGHNESS = mix(orm.g, 0.27, window);
 	SPECULAR = mix(0.24, 0.53, window);

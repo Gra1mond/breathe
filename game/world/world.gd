@@ -75,6 +75,10 @@ var _roadbed := ShaderMaterial.new()
 var _mist := ShaderMaterial.new()
 var _masonry := preload("res://game/world/masonry.gd").new()
 var _grade := GradientTexture1D.new()
+var _rounded_facades: Dictionary[ShaderMaterial, ShaderMaterial] = {}
+var _drum_tower := CylinderMesh.new()
+var _distance_haze := ShaderMaterial.new()
+var _glass_paints: Dictionary[bool, ShaderMaterial] = {}
 var _facades: Array[ShaderMaterial] = []
 var _warm_lights: Array[OmniLight3D] = []
 var _air := 100.0
@@ -222,10 +226,16 @@ func _apply_air() -> void:
 	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("394861"), _night).lerp(Color("e8ab85"), _twilight)
 	for lamp in _warm_lights:
 		lamp.light_energy = _night * 1.45
+	_distance_haze.set_shader_parameter("tint", _sky.sky_horizon_color)
+	_distance_haze.set_shader_parameter("loss", loss)
+	for glass in _glass_paints.values():
+		glass.set_shader_parameter("night", _night)
+	for cylinder in _rounded_facades.values():
+		cylinder.set_shader_parameter("night", _night)
 	for facade in _facades:
 		facade.set_shader_parameter("night", _night)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
-	_sky.ground_bottom_color = Color("82afc3").lerp(Color("5a6678"), loss)
+	_sky.ground_bottom_color = _sky.sky_horizon_color.darkened(0.08)
 	_mist.set_shader_parameter("tint", _sky.sky_horizon_color)
 	_roadbed.set_shader_parameter("fog_color", _sky.sky_horizon_color)
 	_roadbed.set_shader_parameter("night", _night)
@@ -527,6 +537,7 @@ func _build_city(crossing_house: Node3D) -> void:
 	_mist.render_priority = 2
 	mist.material = _mist
 	_add_street_mesh(backdrop, mist, Vector3(0, -11.5, 0))
+	_build_distance_haze(backdrop)
 	_build_perimeter(backdrop)
 	_build_skyline(backdrop)
 	var streets := _group(backdrop, "Streets", Vector3.ZERO)
@@ -550,6 +561,20 @@ func _build_city(crossing_house: Node3D) -> void:
 		[Color("deb797"), Color("edcfb1"), Color("bd998c"), Color("cfab95")], shared)
 
 
+func _build_distance_haze(parent: Node3D) -> void:
+	var veil := MeshInstance3D.new()
+	veil.name = "DistanceHaze"
+	var screen := QuadMesh.new()
+	screen.size = Vector2(2,2)
+	veil.mesh = screen
+	veil.extra_cull_margin = 256.0
+	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_distance_haze.shader = preload("res://game/world/distance_haze.gdshader")
+	_distance_haze.render_priority = -12
+	veil.material_override = _distance_haze
+	parent.add_child(veil)
+
+
 func _build_skyline(parent: Node3D) -> void:
 	var skyline := _group(parent, "Skyline", Vector3.ZERO)
 	var rng := RandomNumberGenerator.new()
@@ -570,6 +595,11 @@ func _build_skyline(parent: Node3D) -> void:
 		material.set_shader_parameter("window_contrast", 0.74 if i < 6 else 0.53)
 		material.set_shader_parameter("lamps", 1.0 if i < 6 else 0.73)
 		_facades.append(material)
+	_drum_tower.height = 1.0
+	_drum_tower.top_radius = 0.5
+	_drum_tower.bottom_radius = 0.5
+	_drum_tower.radial_segments = 16
+	_drum_tower.rings = 0
 	var hip := CylinderMesh.new()
 	hip.radial_segments = 4
 	hip.rings = 0
@@ -589,6 +619,12 @@ func _build_skyline(parent: Node3D) -> void:
 			var style := (i * 5 + ring * 3 + floori(i / 6.0)) % 6
 			var paint := _facades[style + ring*6]
 			var stone: Color = paint.get_shader_parameter("brick")
+			if ring == 1 and i % 4 == 1:
+				_terraced(skyline, at, top, width, paint, i)
+				continue
+			if ring == 1 and i % 5 == 2:
+				_round_tower(skyline, at, STREET_Y, top, width, paint)
+				continue
 			_tower_piece(skyline, at, STREET_Y, top, width, paint)
 			if style == 1 and i % 2 == 0:
 				var crown := _group(skyline, "HippedRoof", at + Vector3.UP * (top + 1.22))
@@ -603,8 +639,15 @@ func _build_skyline(parent: Node3D) -> void:
 		var azimuth := TAU*index / 33.0 + 0.038
 		var center := Vector3(sin(azimuth),0,cos(azimuth)) * 76.0
 		var height := rng.randf_range(-3.0, 9.0)
-		_tower_piece(skyline, center, STREET_Y, height, rng.randf_range(8.6,10.25),
-			_facades[6 + (index * 5 + 2) % 6])
+		var width := rng.randf_range(8.6,10.25)
+		var paint := _facades[6 + (index * 5 + 2) % 6]
+		match index % 4:
+			0, 3:
+				_terraced(skyline, center, height, width, paint, index)
+			1:
+				_round_tower(skyline, center, STREET_Y, height, width, paint)
+			2:
+				_tower_piece(skyline, center, STREET_Y, height, width, paint)
 	details.finish()
 
 	var neighbor := get_node("Crossing/Neighbor") as Node3D
@@ -616,6 +659,36 @@ func _build_skyline(parent: Node3D) -> void:
 		_box(neighbor, Vector3(-2.39, 0.456, z), Vector3(0.86, 0.018, 0.52), Color("83a6a6"))
 	for x in [-1.57, -0.03]:
 		_box(neighbor, Vector3(x, 0.015, 1.90), Vector3(0.08, 0.025, 0.89), Color("e6c6a0"))
+
+
+func _terraced(parent: Node3D, at: Vector3, top: float, width: float, paint: ShaderMaterial, index: int) -> void:
+	var tiers := _group(parent, "Setback%d" % parent.get_child_count(), at)
+	var hand := -1.0 if index % 2 == 0 else 1.0
+	var split := top - (10.4 if index % 3 == 0 else 5.2)
+	_tower_piece(tiers, Vector3.ZERO, STREET_Y, split, width, paint)
+	var offset := Vector3(hand * width * 0.145, 0, 0.04 * width)
+	_tower_piece(tiers, offset, split, top, width * 0.66, paint)
+	if index % 3 == 0:
+		_round_tower(tiers, offset, top, top + 2.6, width * 0.49, paint)
+	else:
+		var stone: Color = paint.get_shader_parameter("brick")
+		_backdrop_box(tiers, offset + Vector3.UP*0.61, Vector3(width*0.39,1.18,width*0.33),stone.darkened(0.13))
+
+
+func _round_tower(parent: Node3D, at: Vector3, bottom: float, top: float, width: float, paint: ShaderMaterial) -> void:
+	if not _rounded_facades.has(paint):
+		var curved := paint.duplicate() as ShaderMaterial
+		curved.set_shader_parameter("curved", true)
+		_rounded_facades[paint] = curved
+	var tower := _mesh(parent, _drum_tower, at + Vector3.UP*(top+bottom)*0.5,
+		Vector3(width,top-bottom,width*0.84),INK)
+	tower.material_override = _rounded_facades[paint]
+	tower.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var stone: Color = paint.get_shader_parameter("brick")
+	for level in [top - 0.29,top]:
+		var cap := _mesh(parent, _drum_tower, at + Vector3.UP*level,
+			Vector3(width+0.38,0.22,width*0.84+0.38),stone.lightened(0.20))
+		cap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _tower_piece(parent: Node3D, at: Vector3, bottom: float, top: float, width: float, paint: ShaderMaterial) -> void:
@@ -796,12 +869,7 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 		palette[i] = palette[i].lerp(Color("b3a493"), 0.28)
 	_paint_house(house, palette, shared)
 	for material in shared.values():
-		if material.resource_name == HOUSE_LIT_GLASS:
-			material.emission = Color("987756")
-			_house_materials[material] = Color("bba384")
-		elif material.resource_name == &"Petrol window glass":
-			_house_materials[material] = Color("73929a")
-		elif material.resource_name == &"Painted blue reflections":
+		if material.resource_name == &"Painted blue reflections":
 			_house_materials[material] = Color("95aeab")
 
 	# Only the playable neighbour has a bridge entrance in its parapet.
@@ -849,6 +917,15 @@ func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[Stand
 	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
 		for surface in model.mesh.get_surface_count():
 			var source := model.mesh.surface_get_material(surface) as StandardMaterial3D
+			if source.resource_name in [HOUSE_LIT_GLASS, &"Petrol window glass"]:
+				var lit := source.resource_name == HOUSE_LIT_GLASS
+				if not _glass_paints.has(lit):
+					var glass := ShaderMaterial.new()
+					glass.shader = preload("res://game/world/arched_glass.gdshader")
+					glass.set_shader_parameter("occupied", lit)
+					_glass_paints[lit] = glass
+				model.set_surface_override_material(surface, _glass_paints[lit])
+				continue
 			var base := source.albedo_color
 			var paint: StandardMaterial3D
 			var index := -1 if palette.is_empty() else HOUSE_FINISH.find(source.resource_name)
@@ -869,10 +946,6 @@ func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[Stand
 					paint.metallic_specular = 0.52
 				else:
 					paint.roughness = 0.79
-				if source.resource_name == HOUSE_LIT_GLASS:
-					paint.emission_enabled = true
-					paint.emission = Color("FFD29A")
-					paint.emission_energy_multiplier = 0.55
 			model.set_surface_override_material(surface, paint)
 
 

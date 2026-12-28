@@ -26,6 +26,7 @@ func _run() -> void:
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
 	await _case("45 машин, безопасные повороты и обгоны, скрытый цикл", _street_traffic)
 	await _case("Остановка у перехода и старт на зелёный", _signals)
+	await _case("Обитаемые окна и дальняя дымка", _windows)
 	await _case("Глубина лучей, частицы и цвет сцены", _atmosphere)
 	await _case("Крепления деталей и зазоры между башнями", _attachments)
 	await _case("Силуэты кварталов и материалы фасадов", _city)
@@ -405,6 +406,25 @@ func _signals() -> bool:
 	return false
 
 
+func _windows() -> bool:
+	var city := _world.get_node("CityBackdrop")
+	var fog := city.get_node_or_null("DistanceHaze") as MeshInstance3D
+	if fog == null or not fog.material_override is ShaderMaterial:
+		return false
+	var lit := 0
+	_world.call("set_day_seconds", 900.0)
+	for name in ["RoseHouse", "SageHouse", "PeachHouse"]:
+		for model: MeshInstance3D in city.get_node(name).find_children("*", "MeshInstance3D", true, false):
+			for i in model.mesh.get_surface_count():
+				var source := model.mesh.surface_get_material(i)
+				if source != null and source.resource_name == "Amber window glass":
+					var glass := model.get_surface_override_material(i) as ShaderMaterial
+					if glass != null and glass.get_shader_parameter("night") > 0.99:
+						lit += 1
+	_world.call("set_day_seconds", 0.0)
+	return lit == 3 and city.get_node("Skyline").find_children("Setback*", "Node3D", false, false).size() >= 12
+
+
 func _atmosphere() -> bool:
 	var lamps := _world.find_child("LampBeams",true,false) as MultiMeshInstance3D
 	var grade := (_world.find_children("*","WorldEnvironment",true,false)[0] as WorldEnvironment).environment
@@ -425,14 +445,29 @@ func _attachments() -> bool:
 	var bounds: Array[AABB] = []
 	var skyline := _world.get_node("CityBackdrop/Skyline")
 	for tower in skyline.get_children():
+		if tower.name.begins_with("Setback"):
+			var previous := AABB()
+			for part in tower.get_children():
+				if part is MeshInstance3D and part.material_override is ShaderMaterial:
+					var footprint := AABB(part.position - part.scale*0.5, part.scale)
+					if previous.has_volume():
+						if not is_equal_approx(previous.end.y, footprint.position.y):
+							return false
+						if not previous.grow(0.001).has_point(Vector3(footprint.end.x, previous.end.y, footprint.end.z)) \
+								or not previous.grow(0.001).has_point(footprint.position):
+							return false
+					previous = footprint
+			if not previous.has_volume():
+				return false
+			tower = tower.get_child(0)
 		if tower is MeshInstance3D and tower.material_override is ShaderMaterial:
 			var size: Vector3 = tower.scale
-			var volume := AABB(tower.position - size*0.5, size).grow(0.23)
+			var volume := AABB(tower.global_position - size*0.5, size).grow(0.23)
 			for other in bounds:
 				if volume.intersects(other):
 					return false
 			bounds.append(volume)
-			roofs[Vector2(tower.position.x,tower.position.z)] = tower.position.y + size.y*0.5
+			roofs[Vector2(tower.global_position.x,tower.global_position.z)] = tower.position.y + size.y*0.5
 	for hip in skyline.find_children("HippedRoof*", "Node3D", false, false):
 		var key := Vector2(hip.position.x, hip.position.z)
 		if not roofs.has(key) or not is_equal_approx(hip.position.y - 1.22, roofs[key]):
