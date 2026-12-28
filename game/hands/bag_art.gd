@@ -1,9 +1,42 @@
 extends Node2D
 
 # UV-like coordinates: ±1 at the two pinches, v=0 on the mouth, v=1 at the base.
+var drawing_air := false
+var flow := 0.0
+var _clock := 0.0
 var _pleats_start: int
 var _pieces: Array[Polygon2D] = []
 var _silhouettes: Array[PackedVector2Array] = []
+
+
+func _process(delta: float) -> void:
+	if not drawing_air and flow == 0.0:
+		return
+	_clock += delta
+	flow = move_toward(flow, 1.0 if drawing_air else 0.0, delta * 6.0)
+	queue_redraw()
+
+
+func _draw() -> void:
+	if flow <= 0.0:
+		return
+	for i in 12:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var t := fposmod(_clock * (1.08 + 0.08*(i%4)) + i*0.38197, 1.0)
+		var start := Vector2(side*(105 + 27*(i%5)), -85 - (i%3)*36)
+		var bend := Vector2(side*91, -137 + 30*(i%4))
+		var end := Vector2(side*(12 + i%4*10), 8)
+		var opacity := flow * sin(PI*t)
+		var tip := start.bezier_interpolate(bend, Vector2(side*23,-76), end, t)
+		draw_circle(tip, 5.0, Color(0.03,0.42,0.57,opacity*0.49),true,-1.0,true)
+		draw_circle(tip, 3.2, Color(0.86,1.0,1.0,opacity*0.85), true, -1.0, true)
+		for j in 7:
+			var u := maxf(0.0, t - (j+1)*0.024)
+			var tail := start.bezier_interpolate(bend,Vector2(side*23,-76),end,u)
+			var fade := opacity * (7-j) / 7.0
+			draw_line(tip,tail,Color(0.03,0.36,0.48,fade*0.62),5.2,true)
+			draw_line(tip,tail,Color(0.71,1.0,1.0,fade),2.8,true)
+			tip = tail
 
 
 func _ready() -> void:

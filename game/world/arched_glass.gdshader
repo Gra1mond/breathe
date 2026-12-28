@@ -30,6 +30,10 @@ void fragment() {
 	float on = occupied ? 1.0 : smoothstep(0.70,0.76,seed + 0.05*sin(TIME*0.17+seed*80.0));
 	float lit = on * night * residential;
 	ALBEDO = mix(occupied ? vec3(0.71,0.60,0.45) : vec3(0.39,0.52,0.56),vec3(0.07,0.11,0.16),night);
+	float diagonal = room_uv.y + 0.53*room_uv.x + 0.19*angle;
+	float sheen = smoothstep(0.38,0.42,diagonal) - smoothstep(0.54,0.58,diagonal);
+	ALBEDO *= 1.11 - 0.29*room_uv.y;
+	ALBEDO += vec3(0.105,0.155,0.18)*sheen*(1.0-night)*residential;
 	ROUGHNESS = 0.27;
 	SPECULAR = 0.34;
 	EMISSION = vec3(0.0);

@@ -13,6 +13,7 @@ func _ready() -> void:
 	state.changed.connect(_refresh)
 	state.sold.connect(hud.confirm_sale)
 	state.sold.connect(world.dispatch_air)
+	player.collecting_changed.connect(hands.set_collecting)
 	player.focus_changed.connect(_update_hint)
 	world.lighting_changed.connect(hands.set_light)
 	player.bind(state)

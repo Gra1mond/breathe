@@ -88,6 +88,9 @@ var _sun: DirectionalLight3D
 var _sun_art: Sprite3D
 var _moon: Sprite3D
 var _cloud_layers: Array[Node3D] = []
+var _register: Label3D
+var _needle: Node3D
+var _gauge_motion: Tween
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
@@ -347,12 +350,36 @@ func _fit_counters() -> void:
 			_carton(stall, Vector3(x, y+0.03, -0.72), 0.302, CREAM if x < 0 else MINT)
 	_box(stall, Vector3(0, 2.54, -0.36), Vector3(2.26, 0.068, 0.10), INK)
 	_box(stall, Vector3(0, 2.513, -0.30), Vector3(2.17, 0.035, 0.048), CREAM)
+	# Mechanical gauge between the two workstations.
+	var gauge := _group(stall, "PressureGauge", Vector3(0,1.49,0.12))
+	_box(gauge,Vector3(0,-0.25,0),Vector3(0.39,0.08,0.26),INK)
+	_box(gauge,Vector3(0,-0.15,0),Vector3(0.16,0.22,0.12),steel)
+	var disc := CylinderMesh.new()
+	disc.radial_segments = 36
+	disc.rings = 0
+	_mesh(gauge,disc,Vector3.ZERO,Vector3(0.41,0.065,0.41),INK).rotation.x = PI/2
+	_mesh(gauge,disc,Vector3(0,0,0.068),Vector3(0.35,0.008,0.35),CREAM).rotation.x = PI/2
+	for i in 11:
+		var angle := lerpf(-2.0,2.0,i/10.0)
+		var tick := _box(gauge,Vector3(sin(angle)*0.14,cos(angle)*0.14,0.08),
+			Vector3(0.012,0.034,0.006), CORAL if i > 7 else INK)
+		tick.rotation.z = -angle
+	_needle = _group(gauge,"Needle",Vector3(0,0,0.089))
+	_box(_needle,Vector3(0,0.052,0),Vector3(0.015,0.146,0.008),Color("cd482d"))
+	_needle.rotation.z = 1.85
+	_mesh(gauge,disc,Vector3(0,0,0.099),Vector3(0.038,0.009,0.038),INK).rotation.x = PI/2
+	for x: float in [0.68,1.18]:
+		_box(stall,Vector3(x,1.257,0.09),Vector3(0.031,0.028,0.43),MINT)
+	_box(stall,Vector3(0.93,1.11,0.464),Vector3(0.56,0.106,0.016),INK)
+	_letter(stall,"ПРИЁМ",Vector3(0.93,1.11,0.477),40,0.0019,MINT)
 	# Receipt book and adding machine.
 	_box(stall, Vector3(-0.74, 1.22, 0.21), Vector3(0.37, 0.039, 0.31), CREAM)
 	_box(stall, Vector3(-0.88, 1.242, 0.21), Vector3(0.022, 0.012, 0.31), CORAL)
 	_box(stall, Vector3(-1.22, 1.30, 0.12), Vector3(0.4, 0.2, 0.38), steel)
-	_box(stall, Vector3(-1.22, 1.42, 0.05), Vector3(0.39, 0.11, 0.24), INK)
-	_box(stall, Vector3(-1.22, 1.42, 0.174), Vector3(0.28, 0.066, 0.012), MINT)
+	_box(stall,Vector3(-1.22,1.417,0.05),Vector3(0.29,0.048,0.18),steel)
+	_box(stall, Vector3(-1.22, 1.482, 0.05), Vector3(0.39, 0.11, 0.24), INK)
+	_box(stall, Vector3(-1.22, 1.482, 0.174), Vector3(0.28, 0.066, 0.012), MINT)
+	_register = _letter(stall,"0.00",Vector3(-1.22,1.482,0.184),40,0.0012,INK)
 	for i in 4:
 		_box(stall, Vector3(-1.35 + i*0.085, 1.407, 0.24), Vector3(0.058,0.023,0.055), CREAM)
 	var card := _group(stall, "Tariff", Vector3(1.43, 1.89, 0.36))
@@ -380,6 +407,13 @@ func _fit_counters() -> void:
 			var tint := [MINT,CORAL,CREAM][i] as Color
 			_mesh(bay,cylinder,Vector3(x,1.748,0.479),Vector3(0.078,0.09,0.078),tint)
 			_mesh(bay,cylinder,Vector3(x,1.846,0.479),Vector3(0.053,0.012,0.053),INK)
+	# Labelled tins and shelf lips frame the clerk's silhouette.
+	for side: float in [-1,1]:
+		_box(bay,Vector3(side*0.49,1.465,0.415),Vector3(0.244,0.245,0.20),INK)
+		_box(bay,Vector3(side*0.49,1.465,0.519),Vector3(0.205,0.194,0.012),Color("bb6548") if side < 0 else Color("378885"))
+		_letter(bay,"01" if side < 0 else "02",Vector3(side*0.49,1.47,0.531),48,0.00165,CREAM)
+		_box(bay,Vector3(side*0.49,1.59,0.418),Vector3(0.26,0.025,0.22),CREAM)
+		_box(bay,Vector3(side*0.49,1.64,0.58),Vector3(0.22,0.033,0.018),Color("dcac63"))
 	_box(bay, Vector3(0,1.82,-0.063), Vector3(0.46,0.27,0.03), INK)
 	for i in 5:
 		_box(bay, Vector3(0,1.73+i*0.042,-0.039), Vector3(0.39,0.014,0.025), steel)
@@ -388,7 +422,7 @@ func _fit_counters() -> void:
 	var bulb := OmniLight3D.new()
 	bulb.position = Vector3(0,1.87,0.81)
 	bulb.light_color = Color("ffe3bc")
-	bulb.light_energy = 0.26
+	bulb.light_energy = 0.56
 	bulb.omni_range = 1.18
 	bay.add_child(bulb)
 	_box(bay, Vector3(-0.45,1.231,1.026), Vector3(0.308,0.169,0.285), Color("507678"))
@@ -398,6 +432,10 @@ func _fit_counters() -> void:
 		_box(bay, Vector3(-0.555+i*0.066,1.32,1.12), Vector3(0.044,0.017,0.046), CREAM)
 	_box(bay, Vector3(0.09,1.157,1.082), Vector3(0.28,0.026,0.19), wood)
 	_box(bay, Vector3(0.09,1.175,1.082), Vector3(0.26,0.012,0.18), CREAM)
+	for i in 4:
+		_box(bay,Vector3(0.09,1.182,1.03+i*0.03),Vector3(0.185,0.003,0.005),steel)
+	_box(bay,Vector3(0.244,1.161,1.08),Vector3(0.014,0.014,0.19),CORAL).rotation.y = -0.17
+	_letter(bay,"0.00",Vector3(-0.45,1.338,1.083),40,0.00094,INK)
 	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
 	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
 	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
@@ -439,11 +477,11 @@ func _build_shop_facade() -> void:
 	shop.add_child(SHOP_FACADE.instantiate())
 	_neon(shop, "МАГАЗИН", Vector3(0, 2.60, 1.347), 1.71, Color("ff513d"))
 	var opening := QuadMesh.new()
-	opening.size = Vector2(1.15, 1.02)
+	opening.size = Vector2(1.08, 1.04)
 	var static_tv := ShaderMaterial.new()
 	static_tv.shader = preload("res://game/world/shop_static.gdshader")
 	opening.material = static_tv
-	_add_street_mesh(shop, opening, Vector3(0, 1.49, 0.62))
+	_add_street_mesh(shop, opening, Vector3(0, 1.525, 0.88))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
@@ -1056,6 +1094,13 @@ func _build_light() -> void:
 
 
 func dispatch_air(revenue: float) -> void:
+	_register.text = "%.2f" % revenue
+	if _gauge_motion:
+		_gauge_motion.kill()
+	_gauge_motion = create_tween()
+	_gauge_motion.tween_property(_needle,"rotation:z",-1.69,0.33).set_trans(Tween.TRANS_SINE)
+	_gauge_motion.tween_interval(0.39)
+	_gauge_motion.tween_property(_needle,"rotation:z",1.85,0.93).set_trans(Tween.TRANS_SINE)
 	var pulse := preload("res://game/world/air_pulse.gd").new()
 	pulse.name = "AirPulse"
 	$AirStack.add_child(pulse, true)

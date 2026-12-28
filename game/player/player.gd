@@ -1,5 +1,6 @@
 extends CharacterBody3D
 
+signal collecting_changed(active: bool)
 signal focus_changed(target: StringName)
 
 const JUMP_SPEED := 3.85
@@ -14,6 +15,7 @@ var focus: StringName = &""
 
 var _state: RefCounted
 var _collecting := false
+var _filling := false
 var _press_direction := Vector3.ZERO
 var _jump_requested := false
 var _pending_slot := -1
@@ -83,6 +85,9 @@ func _physics_process(delta: float) -> void:
 	_set_focus(_ray_target())
 	var sprinting := Input.is_action_pressed(&"sprint")
 	var filling := _interact(delta, sprinting)
+	if filling != _filling:
+		_filling = filling
+		collecting_changed.emit(filling)
 	if _state.bridge_open:
 		_finish()
 		return

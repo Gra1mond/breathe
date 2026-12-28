@@ -79,6 +79,9 @@ void fragment() {
 	// A light stone sill and an inset lintel share the same anti-aliased bay mask.
 	float sill = coverage(point - vec2(0.0,size.y + 0.06), footprint, vec2(size.x + 0.062,0.023));
 	stone = mix(stone, brick * 1.19, sill * readable);
+	float streak = point.y + point.x*0.53 + parallax*0.18;
+	float sheen = smoothstep(-0.19,-0.12,streak) - smoothstep(-0.08,-0.01,streak);
+	pane_color += vec3(0.079,0.12,0.14) * sheen * (1.0-night) * readable;
 	vec3 frame_color = pane_color * 0.63;
 	vec3 facade = mix(stone, frame_color, recess) + (pane_color - frame_color) * glazing;
 	vec3 average = mix(stone, frame_color, 4.0*(size.x+0.045)*(size.y+0.045))

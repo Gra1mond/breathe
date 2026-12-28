@@ -54,6 +54,22 @@ vec3 apartment(vec2 p, float seed, float aa, float angle, float seconds, float v
 		float shadow = 1.0 - smoothstep(-aa, aa + 0.021, min(head, body));
 		shade = max(shade, 0.975*shadow);
 	}
+	// A foreground curtain and plants move less than the rear wall.
+	if (variant > 0.53) {
+		vec2 pot = vec2(0.19,0.87);
+		shade = max(shade,soft_box(p,pot,vec2(0.071,0.085),aa)*0.86);
+		for (int i=0; i<3; i++) {
+			float side = float(i)-1.0;
+			vec2 leaf = p - pot - vec2(side*0.058,-0.149+0.036*abs(side));
+			leaf.x += side*leaf.y*0.58;
+			float shape = length(leaf*vec2(1.0,0.41));
+			shade = max(shade,0.85*(1.0-smoothstep(0.027-aa,0.039+aa,shape)));
+		}
+	}
 	float curtain = 1.0 - smoothstep(0.08,0.11+aa,min(p.x,1.0-p.x) - variant*0.09*p.y);
-	return gold * light * (1.0-clamp(shade,0.0,0.975)) * (1.0-0.57*curtain);
+	float folds = 0.62 + 0.13*cos(p.x*92.0)*(1.0-smoothstep(0.02,0.06,aa));
+	float blind = 1.0-smoothstep(0.075+phase*0.13-aa,0.075+phase*0.13+aa,p.y);
+	float reveal = 0.78 + 0.22*smoothstep(0.0,0.19,min(p.x,1.0-p.x));
+	return gold * light * (1.0-clamp(shade,0.0,0.975)) * (1.0-folds*curtain)
+		* (1.0-0.56*blind) * reveal;
 }

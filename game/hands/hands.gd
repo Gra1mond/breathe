@@ -34,6 +34,10 @@ func set_light(tint: Color) -> void:
 	_art.modulate = _light * _air_tint
 
 
+func set_collecting(active: bool) -> void:
+	_bag.drawing_air = active
+
+
 func set_air(percent: float) -> void:
 	var loss := clampf((100.0 - percent) / 90.0, 0.0, 1.0)
 	_air_tint = Color.WHITE.lerp(Color(0.82, 0.88, 0.97), loss)
