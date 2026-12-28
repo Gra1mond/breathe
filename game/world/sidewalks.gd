@@ -41,7 +41,7 @@ class Batch:
 var _paint := ShaderMaterial.new()
 var _glass := ShaderMaterial.new()
 var _people_paint := ShaderMaterial.new()
-var beam_mesh := QuadMesh.new()
+var beam_mesh := CylinderMesh.new()
 var _beam := ShaderMaterial.new()
 var _glow := ShaderMaterial.new()
 var _box := BoxMesh.new()
@@ -58,8 +58,13 @@ var _poses := PackedFloat32Array()
 
 
 func _init() -> void:
+	_beam.render_priority = 1
 	_beam.shader = preload("res://game/world/lamp_beam.gdshader")
-	beam_mesh.size = Vector2(3.1, 3.66)
+	beam_mesh.top_radius = 0.21
+	beam_mesh.bottom_radius = 1.65
+	beam_mesh.height = 3.66
+	beam_mesh.radial_segments = 20
+	beam_mesh.rings = 0
 	beam_mesh.material = _beam
 
 

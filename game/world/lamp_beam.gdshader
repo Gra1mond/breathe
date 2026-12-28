@@ -1,24 +1,37 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled, blend_add, depth_draw_never, cull_disabled;
+render_mode unshaded, fog_disabled, blend_add, depth_draw_never, cull_back;
 
+uniform sampler2D scene_depth : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float night = 0.0;
-varying float distance_fade;
+varying flat vec3 origin;
+varying vec3 world_point;
 
 void vertex() {
-	// Keep the top anchored to the lamp and the base on the road from every azimuth.
-	vec3 center = MODEL_MATRIX[3].xyz;
-	vec3 eye = CAMERA_POSITION_WORLD - center;
-	vec3 right = normalize(vec3(eye.z, 0.0, -eye.x) + vec3(0.0001, 0.0, 0.0));
-	vec3 point = center + right * VERTEX.x * mix(0.14, 1.0, UV.y);
-	point.y += VERTEX.y;
-	POSITION = PROJECTION_MATRIX * VIEW_MATRIX * vec4(point, 1.0);
-	distance_fade = 1.0 - smoothstep(32.0, 65.0, length(eye));
+	origin = MODEL_MATRIX[3].xyz;
+	world_point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
-	float x = abs(2.0 * UV.x - 1.0);
-	float edge = 1.0 - smoothstep(0.45, 1.0, x);
-	float falloff = (1.0 - smoothstep(0.72, 1.0, UV.y)) * (1.0 - 0.68 * UV.y);
-	ALBEDO = vec3(1.0, 0.79, 0.48);
-	ALPHA = night * distance_fade * edge * falloff * (0.32 + 0.13 * (1.0 - x));
+	// The proxy depth test clips the front surface against opaque geometry.
+	float strength = night * (1.0 - smoothstep(32.0, 68.0, distance(CAMERA_POSITION_WORLD, origin)));
+	if (strength < 0.002) discard;
+	vec3 ray = normalize(world_point - CAMERA_POSITION_WORLD);
+	vec3 start = world_point - origin;
+	float path = (start.y + 1.83) / max(-ray.y, 0.001);
+	float raw = texture(scene_depth, SCREEN_UV).r;
+	vec3 ndc = vec3(SCREEN_UV * 2.0 - 1.0, mix(CLIP_SPACE_FAR, 1.0, raw));
+	vec4 view = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
+	float available = length(view.xyz / max(view.w, 0.00001)) - length(VERTEX);
+	float step_length = clamp(min(path,available), 0.0, 5.0) / 10.0;
+	float light = 0.0;
+	for (int i = 0; i < 10; i++) {
+		vec3 sample_at = start + ray * (float(i) + 0.5) * step_length;
+		float h = clamp((1.83 - sample_at.y) / 3.66, 0.0, 1.0);
+		float radius = mix(0.21, 1.65, h);
+		float distance_sq = dot(sample_at.xz, sample_at.xz) / (radius * radius);
+		float density = 1.0 - smoothstep(0.12, 0.96, distance_sq);
+		light += density * (1.0 - h * 0.81) * step_length;
+	}
+	ALBEDO = vec3(1.0, 0.73, 0.39);
+	ALPHA = strength * (1.0 - exp(-0.47 * light));
 }

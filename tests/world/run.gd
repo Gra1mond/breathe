@@ -26,6 +26,9 @@ func _run() -> void:
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
 	await _case("45 машин, безопасные повороты и обгоны, скрытый цикл", _street_traffic)
 	await _case("Остановка у перехода и старт на зелёный", _signals)
+	await _case("Глубина лучей, частицы и цвет сцены", _atmosphere)
+	await _case("Крепления деталей и зазоры между башнями", _attachments)
+	await _case("Силуэты кварталов и материалы фасадов", _city)
 	await _case("Тени скользят над тротуаром", _shadows)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
@@ -400,6 +403,78 @@ func _signals() -> bool:
 		if departed == 3:
 			return true
 	return false
+
+
+func _atmosphere() -> bool:
+	var lamps := _world.find_child("LampBeams",true,false) as MultiMeshInstance3D
+	var grade := (_world.find_children("*","WorldEnvironment",true,false)[0] as WorldEnvironment).environment
+	var steam := _world.find_child("ChimneyVapor",true,false) as GPUParticles3D
+	if lamps == null or grade == null or steam == null:
+		return false
+	var volume := lamps.multimesh.mesh as CylinderMesh
+	var curve := grade.adjustment_color_correction as GradientTexture1D
+	_world.call("set_day_seconds", 900.0)
+	var night := curve.gradient.get_color(1)
+	_world.call("set_day_seconds", 0.0)
+	return volume != null and volume.bottom_radius > volume.top_radius and steam.emitting \
+		and grade.adjustment_enabled and night != curve.gradient.get_color(1)
+
+
+func _attachments() -> bool:
+	var roofs := {}
+	var bounds: Array[AABB] = []
+	var skyline := _world.get_node("CityBackdrop/Skyline")
+	for tower in skyline.get_children():
+		if tower is MeshInstance3D and tower.material_override is ShaderMaterial:
+			var size: Vector3 = tower.scale
+			var volume := AABB(tower.position - size*0.5, size).grow(0.23)
+			for other in bounds:
+				if volume.intersects(other):
+					return false
+			bounds.append(volume)
+			roofs[Vector2(tower.position.x,tower.position.z)] = tower.position.y + size.y*0.5
+	for hip in skyline.find_children("HippedRoof*", "Node3D", false, false):
+		var key := Vector2(hip.position.x, hip.position.z)
+		if not roofs.has(key) or not is_equal_approx(hip.position.y - 1.22, roofs[key]):
+			return false
+	for style in 6:
+		for width: float in [6.65, 9.0]:
+			var details := preload("res://game/world/architecture.gd").new()
+			details.dress(Vector3.ZERO, width, Color.WHITE, style, 0, false)
+			var parts: Array[AABB] = []
+			for pose: Transform3D in details._boxes + details._round:
+				parts.append(pose * AABB(-Vector3.ONE*0.5, Vector3.ONE))
+			details.free()
+			# Traverse contacts starting at the wall and the top of its coping.
+			var connected: Array[AABB] = [AABB(Vector3(-width/2,-20,-width*0.42),
+				Vector3(width,20.105,width*0.84))]
+			while not connected.is_empty():
+				var support: AABB = connected.pop_back()
+				for j in range(parts.size()-1,-1,-1):
+					if support.intersects(parts[j]):
+						connected.append(parts.pop_at(j))
+			if not parts.is_empty():
+				print("Detached detail: ",style,parts)
+				return false
+	return not bounds.is_empty()
+
+
+func _city() -> bool:
+	var city := _world.get_node("CityBackdrop")
+	for path in ["SageHouse/Terrace", "RoseHouse/Chimneys", "PeachHouse/WaterTank"]:
+		if not city.has_node(path):
+			return false
+	var trim := city.get_node_or_null("Architecture/Cornices") as MultiMeshInstance3D
+	if trim == null or trim.multimesh.instance_count < 60:
+		return false
+	var styles := {}
+	for tower in city.get_node("Skyline").get_children():
+		if tower is MeshInstance3D and tower.material_override is ShaderMaterial:
+			var paint := tower.material_override as ShaderMaterial
+			if not paint.get_shader_parameter("surface_map") is Texture2D:
+				return false
+			styles[paint.get_shader_parameter("style")] = true
+	return styles.size() >= 4
 
 
 func _shadows() -> bool:

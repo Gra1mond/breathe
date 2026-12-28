@@ -1,5 +1,11 @@
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+uniform int style;
+uniform sampler2D color_map : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D surface_map : repeat_enable, filter_linear_mipmap;
+varying vec2 stone_uv;
 
 uniform vec3 brick : source_color;
 uniform float night;
@@ -15,7 +21,10 @@ varying flat float wall_face;
 void vertex() {
 	bool end_wall = abs(NORMAL.x) > 0.5;
 	float width = end_wall ? length(MODEL_MATRIX[2].xyz) : length(MODEL_MATRIX[0].xyz);
-	float columns = max(1.0, floor(width / 2.45 + 0.5));
+	float spacing = style == 0 ? 1.65 : (style == 4 ? 3.2 : 2.45);
+	float columns = max(1.0, floor(width / spacing + 0.5));
+	vec3 position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	stone_uv = vec2(end_wall ? position.z : position.x, -position.y) / 3.15;
 	grid = vec2((0.5 + (end_wall ? VERTEX.z : VERTEX.x)) * columns,
 		(0.5 - VERTEX.y) * length(MODEL_MATRIX[1].xyz) / 2.6);
 	wall_face = 1.0 - abs(NORMAL.y);
@@ -35,17 +44,35 @@ void fragment() {
 	float pixel_span = max(footprint.x, footprint.y);
 	float readable = 1.0 - smoothstep(0.24, 0.70, pixel_span);
 	vec2 point = fract(grid) - 0.5;
-	float recess = coverage(point, footprint, vec2(0.32, 0.32));
-	float pane = coverage(point, footprint, vec2(0.27, 0.27));
-	float upright = coverage(point, footprint, vec2(0.020, 0.27));
-	float rail = coverage(point, footprint, vec2(0.27, 0.016));
+	vec2 size = vec2(0.27, 0.27);
+	if (style == 0) size = vec2(0.21, 0.345);
+	if (style == 1) size = vec2(0.215, 0.32);
+	if (style == 3) size = vec2(0.36, 0.23);
+	if (style == 4) size = vec2(0.385, 0.296);
+	if (style == 5) size = vec2(0.20, 0.25);
+	if (style == 1 && point.y < -0.17) {
+		point.y = -0.17 - length(vec2(point.x * 0.67, point.y + 0.17));
+	}
+	float recess = coverage(point, footprint, size + 0.045);
+	float pane = coverage(point, footprint, size);
+	float upright = coverage(point, footprint, vec2(0.020, size.y));
+	float rail = coverage(point, footprint, vec2(size.x, 0.016));
 	float center = coverage(point, footprint, vec2(0.020, 0.016));
 	float glazing = max(pane - upright - rail + center, 0.0);
 
+	vec3 orm = texture(surface_map, stone_uv).rgb;
+	vec3 stone = brick * texture(color_map, stone_uv).rgb;
+	float pilaster = 1.0 - smoothstep(0.037, 0.072, 0.5 - abs(point.x));
+	stone *= 1.0 + (style == 0 ? 0.14 : 0.03) * readable * pilaster;
 	vec3 pane_color = mix(brick, glass, window_contrast);
-	vec3 frame_color = pane_color * 0.70;
-	vec3 facade = mix(brick, frame_color, recess) + (pane_color - frame_color) * glazing;
-	vec3 average = mix(brick, frame_color, 0.4096) + (pane_color - frame_color) * 0.254;
+	pane_color *= 1.0 - 0.21 * (0.5 - point.y) * readable;
+	// A light stone sill and an inset lintel share the same anti-aliased bay mask.
+	float sill = coverage(point - vec2(0.0,size.y + 0.06), footprint, vec2(size.x + 0.062,0.023));
+	stone = mix(stone, brick * 1.19, sill * readable);
+	vec3 frame_color = pane_color * 0.63;
+	vec3 facade = mix(stone, frame_color, recess) + (pane_color - frame_color) * glazing;
+	vec3 average = mix(stone, frame_color, 4.0*(size.x+0.045)*(size.y+0.045))
+		+ (pane_color - frame_color) * 4.0*(size.x-0.020)*(size.y-0.016);
 	ALBEDO = mix(brick, mix(average, facade, readable), wall_face);
 
 	// Stable per-bay color. Resolve lit panes only while the window spans several pixels.
@@ -53,9 +80,16 @@ void fragment() {
 	vec3 hash = fract(vec3(cell.xyx) * vec3(0.1031, 0.1030, 0.0973));
 	hash += dot(hash, hash.yzx + 33.33);
 	float chance = fract((hash.x + hash.y) * hash.z);
-	float lamp = smoothstep(0.94 - night * 0.16, 0.97 - night * 0.16, chance);
+	float occupancy = 0.048 * sin(TIME * 0.09 + chance * 319.0);
+	float lamp = smoothstep(0.95 - night * 0.21, 0.99 - night * 0.21, chance + occupancy);
 	vec3 glow = mix(amber, honey, smoothstep(0.87, 1.0, chance));
 	float readable_lamp = 1.0 - smoothstep(0.13, 0.46, pixel_span);
 	EMISSION = glow * glazing * lamp * lamps * night * 0.79 * readable_lamp * wall_face;
-	ROUGHNESS = 0.95;
+	float window = wall_face * glazing * readable;
+	ROUGHNESS = mix(orm.g, 0.27, window);
+	SPECULAR = mix(0.24, 0.53, window);
+	METALLIC = orm.b;
+	AO = mix(orm.r, 0.78, recess * readable);
+	NORMAL_MAP = texture(normal_map, stone_uv).rgb;
+	NORMAL_MAP_DEPTH = 0.36 * (1.0 - window) * readable * wall_face;
 }

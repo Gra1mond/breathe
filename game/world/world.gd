@@ -73,6 +73,8 @@ var _night := 0.0
 var _twilight := 0.0
 var _roadbed := ShaderMaterial.new()
 var _mist := ShaderMaterial.new()
+var _masonry := preload("res://game/world/masonry.gd").new()
+var _grade := GradientTexture1D.new()
 var _facades: Array[ShaderMaterial] = []
 var _warm_lights: Array[OmniLight3D] = []
 var _air := 100.0
@@ -187,6 +189,11 @@ func set_day_seconds(seconds: float) -> void:
 	_sun_art.visible = _night < 1.0
 	_moon.visible = _night > 0.0
 	_moon.modulate.a = _night
+	_environment.adjustment_contrast = lerpf(1.075, 1.025, _night)
+	_environment.adjustment_saturation = 1.025 - _twilight * 0.09
+	_grade.gradient.set_color(1, Color("2c343e").lerp(Color("2e3948"), _night))
+	_grade.gradient.set_color(2, Color("848789").lerp(Color("828992"), _night))
+	_grade.gradient.set_color(3, Color("dcd6cc").lerp(Color("e5c7b5"), _twilight))
 	var direction := _sun_art.position.lerp(_moon.position, _night).normalized()
 	direction.y = maxf(direction.y, 0.18)
 	_sun.basis = Basis.looking_at(-direction)
@@ -547,13 +554,21 @@ func _build_skyline(parent: Node3D) -> void:
 	var skyline := _group(parent, "Skyline", Vector3.ZERO)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4182
-	var palette := ["c1a68d", "b19c8b", "b4aeb9", "a6b0b0", "b5a2a3"]
+	var details := preload("res://game/world/architecture.gd").new()
+	details.name = "Architecture"
+	parent.add_child(details)
+	var palette := ["dcc3a0", "b57260", "b2a1ad", "84a9a9", "e0b294", "ac8b7b",
+		"c9c4b5", "c08d74", "9ea7b8", "baa5a1", "a5b7af", "b6a3b6"]
 	for i in palette.size():
 		var material := ShaderMaterial.new()
 		material.shader = FACADE
 		material.set_shader_parameter("brick", Color(palette[i]))
-		material.set_shader_parameter("window_contrast", 0.68 if i < 2 else 0.49)
-		material.set_shader_parameter("lamps", 1.0 if i < 2 else 0.60)
+		material.set_shader_parameter("style", i % 6)
+		material.set_shader_parameter("color_map", _masonry.albedo)
+		material.set_shader_parameter("normal_map", _masonry.normal)
+		material.set_shader_parameter("surface_map", _masonry.surface)
+		material.set_shader_parameter("window_contrast", 0.74 if i < 6 else 0.53)
+		material.set_shader_parameter("lamps", 1.0 if i < 6 else 0.73)
 		_facades.append(material)
 	var hip := CylinderMesh.new()
 	hip.radial_segments = 4
@@ -564,35 +579,33 @@ func _build_skyline(parent: Node3D) -> void:
 	for ring in 2:
 		var count := 27 + ring * 14
 		for i in count:
-			var angle := TAU * i / count + ring * 0.07 + rng.randf_range(-0.022, 0.022)
-			var radius := 54.0 + ring * 37.0 + rng.randf_range(-5.5, 5.5)
+			var angle := TAU * i / count + ring * 0.07 + rng.randf_range(-0.006, 0.006)
+			var radius := 59.0 + ring * 36.0 + rng.randf_range(-3.0, 3.0)
 			var at := Vector3(sin(angle), 0, cos(angle)) * radius
 			var top := rng.randf_range(0.5, 12.5) + ring * rng.randf_range(8.0, 20.0)
-			var width := rng.randf_range(6.7, 11.6)
-			var paint := _facades[rng.randi_range(0 if ring == 0 else 2, 4)]
+			# Reserve a gap even at diagonal corners, including parapets and balconies.
+			var separation := 2.0 * (56.0 + ring * 36.0) * sin(PI / count - 0.006)
+			var width := rng.randf_range(6.65, (separation - 1.53) / 1.31)
+			var style := (i * 5 + ring * 3 + floori(i / 6.0)) % 6
+			var paint := _facades[style + ring*6]
 			var stone: Color = paint.get_shader_parameter("brick")
-			var facing := -1.0 if i % 2 == 0 else 1.0
 			_tower_piece(skyline, at, STREET_Y, top, width, paint)
-			match i % 6:
-				0:
-					_tower_piece(skyline, at + Vector3(facing * width * 0.13, 0, -0.5),
-						top, top + 3.3, width * 0.68, paint)
-					_backdrop_box(skyline, at + Vector3(facing * width * 0.19, top + 4.12, -0.6),
-						Vector3(width * 0.39, 1.65, width * 0.31), stone.darkened(0.11))
-				1, 4:
-					var crown := _group(skyline, "HippedRoof", at + Vector3.UP * (top + 1.22))
-					var roof := _mesh(crown, hip, Vector3.ZERO,
-						Vector3(1, 2.45, 1), stone.darkened(0.18))
-					# Rotate the square before applying the different width and depth.
-					roof.rotation.y = PI / 4.0
-					crown.scale = Vector3(width * 1.01, 1, width * 0.85)
-					roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				2:
-					_backdrop_box(skyline, at + Vector3(facing * width * 0.24, top + 0.95, 0.5),
-						Vector3(width * 0.32, 1.9, width * 0.54), stone.darkened(0.10))
-				3:
-					var annex := at + Vector3(facing * width * 0.47, 0, width * 0.25)
-					_tower_piece(skyline, annex, STREET_Y, top - 3.8, width * 0.60, paint)
+			if style == 1 and i % 2 == 0:
+				var crown := _group(skyline, "HippedRoof", at + Vector3.UP * (top + 1.22))
+				var roof := _mesh(crown, hip, Vector3.ZERO, Vector3(1,2.45,1), stone.darkened(0.24))
+				roof.rotation.y = PI / 4.0
+				crown.scale = Vector3(width*1.01, 1, width*0.85)
+				roof.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			else:
+				details.dress(at + Vector3.UP*top, width, stone, style, i, ring == 1)
+	# Lower mid-rise blocks close the gaps without touching either high-rise ring.
+	for index in 33:
+		var azimuth := TAU*index / 33.0 + 0.038
+		var center := Vector3(sin(azimuth),0,cos(azimuth)) * 76.0
+		var height := rng.randf_range(-3.0, 9.0)
+		_tower_piece(skyline, center, STREET_Y, height, rng.randf_range(8.6,10.25),
+			_facades[6 + (index * 5 + 2) % 6])
+	details.finish()
 
 	var neighbor := get_node("Crossing/Neighbor") as Node3D
 	var skylight := Vector3(-2.39, 0.17, 0.56)
@@ -645,7 +658,7 @@ func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
 			if row < -20 and absf(x) >= 20:
 				continue
 			var index := absi(int(x + row)) % _facades.size()
-			_tower_piece(frontage, Vector3(x, 0, row), STREET_Y, -8.0 + index * 1.3, 4.0, _facades[index])
+			_tower_piece(frontage, Vector3(x, 0, row), STREET_Y, -8.0 + (index % 5) * 1.3, 4.0, _facades[index])
 	var avenue := _group(parent, "Avenue", Vector3(14, ROAD_SURFACE + 0.015, 0))
 	avenue.rotation.y = -PI / 2.0
 	var lights := ShaderMaterial.new()
@@ -791,16 +804,43 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 		elif material.resource_name == &"Painted blue reflections":
 			_house_materials[material] = Color("95aeab")
 
-	var tank := TANK.instantiate() as Node3D
-	tank.name = "WaterTank"
-	tank.position = Vector3(-1.60, 0, -0.03)
-	tank.scale = Vector3.ONE * (0.50 if title == "SageHouse" else 0.61)
-	tank.rotation.y = yaw * 2.0
-	house.add_child(tank)
-	if title != "SageHouse":
-		var vent := _group(house, "RoofVent", Vector3(0.45, 0, -1.57))
-		_backdrop_box(vent, Vector3(0, 0.43, 0), Vector3(0.61, 0.86, 0.67), palette[2])
-		_backdrop_box(vent, Vector3(0, 0.82, 0), Vector3(0.83, 0.18, 0.84), palette[1])
+	# Only the playable neighbour has a bridge entrance in its parapet.
+	_backdrop_box(house,Vector3(-0.80,0.068,2.394),Vector3(1.80,0.136,0.19),palette[1])
+	match title:
+		"PeachHouse":
+			var tank := TANK.instantiate() as Node3D
+			tank.name = "WaterTank"
+			_backdrop_box(house, Vector3(-1.60,0.055,-0.03),Vector3(1.98,0.11,1.98),palette[2])
+			tank.position = Vector3(-1.60, 0.10, -0.03)
+			tank.scale = Vector3.ONE * 0.61
+			tank.rotation.y = yaw * 2.0
+			house.add_child(tank)
+		"RoseHouse":
+			var flues := _group(house, "Chimneys", Vector3(-1.55,0,0.7))
+			_backdrop_box(flues,Vector3(0.445,0.08,0),Vector3(1.89,0.16,1.05),INK)
+			for j in 2:
+				var h := 1.64 + j*0.48
+				_backdrop_box(flues,Vector3(j*0.89,h*0.5,0),Vector3(0.66,h,0.76),palette[2])
+				_backdrop_box(flues,Vector3(j*0.89,h,0),Vector3(0.84,0.18,0.94),palette[1])
+				_backdrop_box(flues,Vector3(j*0.89,h+0.20,0),Vector3(0.47,0.25,0.54),INK)
+				_air_particles(flues, Vector3(j*0.89,h+0.32,0), true)
+		"SageHouse":
+			var deck := _group(house, "Terrace", Vector3(-1.40,0,0.78))
+			for x: float in [-1.17,1.17]:
+				for z: float in [-0.74,0.74]:
+					_backdrop_box(deck,Vector3(x,0.83,z),Vector3(0.10,1.66,0.10),INK)
+			for z: float in [-0.74,0.74]:
+				_backdrop_box(deck,Vector3(0,1.55,z),Vector3(2.60,0.14,0.14),INK)
+			for j in 9:
+				_backdrop_box(deck,Vector3(-1.32+j*0.33,1.65,0),Vector3(0.33,0.13,1.92),
+					Color("d46f55") if j % 2 == 0 else CREAM)
+			_backdrop_box(deck,Vector3(0,0.18,0.8),Vector3(2.46,0.36,0.44),Color("ae6346"))
+			var leaves := SphereMesh.new()
+			leaves.radial_segments = 10
+			leaves.rings = 5
+			for j in 6:
+				_mesh(deck,leaves,Vector3(-1.0+j*0.4,0.46,0.8),Vector3(0.55,0.28+0.096*(j%3),0.50),
+					Color("658954") if j % 2 == 0 else Color("447260"))
 	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
 		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -822,7 +862,13 @@ func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[Stand
 			if not _house_materials.has(paint):
 				_house_materials[paint] = base
 				paint.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT
-				paint.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				if HOUSE_FINISH.has(source.resource_name):
+					_masonry.apply(paint)
+				elif "glass" in source.resource_name:
+					paint.roughness = 0.22
+					paint.metallic_specular = 0.52
+				else:
+					paint.roughness = 0.79
 				if source.resource_name == HOUSE_LIT_GLASS:
 					paint.emission_enabled = true
 					paint.emission = Color("FFD29A")
@@ -908,9 +954,13 @@ func _build_light() -> void:
 	_sky.sky_curve = 0.38
 	_environment.sky.sky_material = _sky
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	_grade.width = 256
+	_grade.gradient = Gradient.new()
+	_grade.gradient.offsets = PackedFloat32Array([0.0,0.21,0.52,0.83,1.0])
+	_grade.gradient.colors = PackedColorArray([Color("040608"),Color("2c343e"),Color("848789"),
+		Color("dcd6cc"), Color("fffdf7")])
 	_environment.adjustment_enabled = true
-	_environment.adjustment_contrast = 1.04
-	_environment.adjustment_saturation = 0.94
+	_environment.adjustment_color_correction = _grade
 	_environment.fog_enabled = true
 	_environment.fog_height = -9.0
 	_environment.fog_height_density = 0.20
@@ -1022,6 +1072,13 @@ func _build_stack() -> void:
 	stack.add_child(ladder)
 
 
+func _air_particles(parent: Node3D, at: Vector3, chimney: bool) -> void:
+	var plume := preload("res://game/world/roof_air.gd").new()
+	plume.configure(chimney)
+	plume.position = at
+	parent.add_child(plume, true)
+
+
 func _build_vents() -> void:
 	var vents := _group(self, "Ventilation", Vector3.ZERO)
 	_vent_wisp = ShaderMaterial.new()
@@ -1039,6 +1096,7 @@ func _build_vents() -> void:
 		exhaust.position = Vector3(0.09, 1.79, -0.07)
 		exhaust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		vent.add_child(exhaust)
+		_air_particles(vent, Vector3(0.09,1.27,-0.07), false)
 
 
 func _letter(parent: Node3D, text: String, at: Vector3, size: int, pixel: float, color: Color) -> Label3D:
