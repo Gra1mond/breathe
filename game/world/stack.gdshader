@@ -28,5 +28,4 @@ void fragment() {
 	METALLIC = mix(0.48,0.09,oxide);
 	ROUGHNESS = 0.47 + 0.31*oxide + grain*0.14;
 	EMISSION = vec3(0.10,0.92,1.0)*glow;
-	ALPHA = 1.0 - smoothstep(10.0,21.0,UV.y);
 }

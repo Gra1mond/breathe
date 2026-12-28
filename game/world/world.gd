@@ -1055,6 +1055,13 @@ func _paint_house(house: Node3D, palette: Array[Color], shared: Dictionary[Stand
 					paint.roughness = 0.79
 			model.set_surface_override_material(surface, paint)
 
+	# Continue the solid footprint below the modeled facade down to street level.
+	var street_local := (STREET_Y - house.global_position.y) / house.global_basis.y.length()
+	var height := -HOUSE_BASE_DEPTH - street_local
+	if height > 0.0:
+		_backdrop_box(house, Vector3.UP * (street_local + height * 0.5),
+			Vector3(6.32, height + 0.05, 4.70), Color("766c68"))
+
 
 func _build_sky_art() -> void:
 	var sky_art := _group(self, "SkyIllustrations", Vector3.ZERO)
