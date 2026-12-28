@@ -27,6 +27,7 @@ const assets = [
 ];
 const result={};
 for(const [id, parts,target,offset] of assets) {
+  if(params.shopOnly && id!=='shop_facade') continue;
   if(params.houseOnly && id!=='house') continue;
   const objects=parts.map(([name,build,at])=>{
     const object=batch(name,build);

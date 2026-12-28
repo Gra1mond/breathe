@@ -76,13 +76,12 @@ export function kiosk(part) {
 }
 
 export function shopFacade() {
-  const ring=(name,profile,key)=>loft(name,profile.map(([z,r])=>[z,0,0,r,r]),48,key);
+  const ring=(name,profile,key)=>loft(name,profile.map(([z,r])=>[z,0,0,r,r]),36,key);
   ring('Recessed plinth',[[0,.86],[.10,.86]],'uiInk');
-  ring('Counter drum',[[.06,.82],[.14,.88],[1.0,.95],[1.105,.962]],'shopBody');
   ring('Header',[[2.045,1.068],[2.15,1.08],[2.36,1.10]],'shopBody');
   // A continuous U-shaped section leaves the front open all the way to the back wall.
   const verts=[], faces=[], steps=36, n=steps+3;
-  for(const [z,r] of [[1.105,.962],[2.045,1.068]]) {
+  for(const [z,r] of [[.10,.962],[2.045,1.068]]) {
     const cut=Math.asin(.674/r);
     for(let i=0;i<=steps;i++) {
       const t=cut+(2*Math.PI-2*cut)*i/steps;
@@ -96,11 +95,11 @@ export function shopFacade() {
   }
   faces.push(Array.from({length:n},(_,i)=>n-1-i),Array.from({length:n},(_,i)=>n+i));
   mesh('Open service bay',verts,faces,'shopBody');
-  B('Lined rear wall',[0,.138,1.575],[1.34,.056,.95],'teal',.012);
-  B('Worktop',[0,-.696,1.108],[1.35,1.32,.07],'bluegray',.012,0,0,1);
+  B('Lined rear wall',[0,.138,1.075],[1.34,.056,1.95],'teal',.012);
+  B('Floor',[0,-.595,.13],[1.49,1.47,.07],'bluegray',.012,0,0,1);
   B('Ceiling',[0,-.49,2.035],[1.35,1.30,.05],'uiInk',0);
   for(const x of [-.657,.657]) {
-    B('Interior panel',[x,-.426,1.571],[.039,1.15,.924],'teal',0);
+    B('Interior panel',[x,-.426,1.075],[.039,1.15,1.93],'teal',0);
     for(const z of [1.32,1.64,1.93]) B('Shelf cleat',[x*.952,-.268,z],[.058,.624,.038],'bluegray',.005,0,0,1);
   }
   ring('Lower ochre skirt',[[.085,.857],[.145,.885]],'shopTrim');
@@ -108,14 +107,27 @@ export function shopFacade() {
   ring('Round sign crown',[[2.385,1.25],[2.41,1.28],[2.78,1.28],[2.805,1.25]],'shopCrown');
   ring('Upper crown rim',[[2.80,1.30],[2.84,1.26]],'shopTrim');
   for(const x of [-.69,.69]) {
-    B('Enamel jamb',[x,-.905,1.57],[.11,.61,1.06],'cream',.027);
-    B('Shadow reveal',[x*.925,-1.128,1.57],[.045,.16,.94],'uiInk',.009);
-    for(const z of [1.18,1.97]) B('Screw',[x,-1.214,z],[.032,.015,.032],'shopTrim',.007);
+    B('Enamel jamb',[x,-.905,1.06],[.11,.61,2.0],'cream',.027);
+    B('Shadow reveal',[x*.925,-1.128,1.06],[.045,.16,1.90],'uiInk',.009);
+    for(const z of [.23,1.18,1.97]) B('Screw',[x,-1.214,z],[.032,.015,.032],'shopTrim',.007);
   }
   B('Transom',[0,-.96,2.065],[1.48,.53,.105],'cream',.018);
   B('Inner lintel',[0,-1.125,2.0],[1.29,.17,.052],'uiInk',.009);
-  B('Service counter',[0,-1.18,1.11],[1.53,.39,.057],'teal',.014);
-  B('Ivory window sill',[0,-1.03,1.04],[1.49,.54,.11],'cream',.022);
+  B('Threshold',[0,-1.27,.083],[1.49,.18,.16],'uiInk',.012,0,0,1);
+  B('Woven mat',[0,-.54,.171],[.66,.68,.012],'uiInk',0);
+  for(const y of [.24,.27,.81,.84]) B('Mat stripe',[0,-y,.178],[.63,.012,.003],'cream',0);
+  for(const x of [-.50,.50]) {
+    B('Stock cabinet',[x,-.69,.63],[.337,1.19,.94],'teal',.012,0,0,1);
+    B('Ivory counter',[x,-1.079,1.11],[.405,.59,.068],'cream',.012,0,0,1);
+    B('Brass lip',[x,-1.375,1.11],[.36,.008,.019],'shopTrim',0);
+    for(const z of [.365,.64,.915]) {
+      B('Drawer rim',[x,-1.293,z],[.294,.024,.249],'uiInk',0);
+      B('Drawer',[x,-1.31,z],[.273,.024,.227],'bluegray',.009,0,0,1);
+      B('Index frame',[x,-1.325,z+.038],[.14,.014,.062],'shopTrim',0);
+      B('Paper label',[x,-1.334,z+.038],[.114,.006,.04],'cream',0);
+      B('Pull',[x,-1.34,z-.038],[.118,.04,.025],'uiInk',0);
+    }
+  }
   B('Blank crown plaque',[0,-1.18,2.60],[1.48,.28,.24],'cream',.022);
 }
 

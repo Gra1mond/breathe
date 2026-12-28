@@ -407,6 +407,13 @@ func _fit_counters() -> void:
 			var tint := [MINT,CORAL,CREAM][i] as Color
 			_mesh(bay,cylinder,Vector3(x,1.748,0.479),Vector3(0.078,0.09,0.078),tint)
 			_mesh(bay,cylinder,Vector3(x,1.846,0.479),Vector3(0.053,0.012,0.053),INK)
+			_mesh(bay,cylinder,Vector3(x,1.735,0.479),Vector3(0.080,0.026,0.080),CREAM)
+			_box(bay,Vector3(x,1.735,0.52),Vector3(0.028,0.016,0.006),INK)
+		for i in 4:
+			var spine := Vector3(side*(0.39+i*0.064),1.20,0.51)
+			_box(bay,spine,Vector3(0.058,0.20,0.25),[wood,CREAM,CORAL,MINT][i])
+			for dy in [-0.065,0.05]:
+				_box(bay,spine+Vector3(0,dy,0.128),Vector3(0.052,0.014,0.006),INK)
 	# Labelled tins and shelf lips frame the clerk's silhouette.
 	for side: float in [-1,1]:
 		_box(bay,Vector3(side*0.49,1.465,0.415),Vector3(0.244,0.245,0.20),INK)
@@ -430,11 +437,11 @@ func _fit_counters() -> void:
 	_box(bay, Vector3(-0.45,1.338,1.073), Vector3(0.20,0.053,0.013), MINT)
 	for i in 4:
 		_box(bay, Vector3(-0.555+i*0.066,1.32,1.12), Vector3(0.044,0.017,0.046), CREAM)
-	_box(bay, Vector3(0.09,1.157,1.082), Vector3(0.28,0.026,0.19), wood)
-	_box(bay, Vector3(0.09,1.175,1.082), Vector3(0.26,0.012,0.18), CREAM)
+	_box(bay, Vector3(0.48,1.157,0.924), Vector3(0.28,0.026,0.19), wood)
+	_box(bay, Vector3(0.48,1.175,0.924), Vector3(0.26,0.012,0.18), CREAM)
 	for i in 4:
-		_box(bay,Vector3(0.09,1.182,1.03+i*0.03),Vector3(0.185,0.003,0.005),steel)
-	_box(bay,Vector3(0.244,1.161,1.08),Vector3(0.014,0.014,0.19),CORAL).rotation.y = -0.17
+		_box(bay,Vector3(0.48,1.182,0.87+i*0.03),Vector3(0.185,0.003,0.005),steel)
+	_box(bay,Vector3(0.634,1.151,0.924),Vector3(0.014,0.014,0.19),CORAL).rotation.y = -0.17
 	_letter(bay,"0.00",Vector3(-0.45,1.338,1.083),40,0.00094,INK)
 	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
 	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
@@ -477,11 +484,11 @@ func _build_shop_facade() -> void:
 	shop.add_child(SHOP_FACADE.instantiate())
 	_neon(shop, "МАГАЗИН", Vector3(0, 2.60, 1.347), 1.71, Color("ff513d"))
 	var opening := QuadMesh.new()
-	opening.size = Vector2(1.08, 1.04)
+	opening.size = Vector2(0.84, 1.80)
 	var static_tv := ShaderMaterial.new()
 	static_tv.shader = preload("res://game/world/shop_static.gdshader")
 	opening.material = static_tv
-	_add_street_mesh(shop, opening, Vector3(0, 1.525, 0.88))
+	_add_street_mesh(shop, opening, Vector3(0, 1.055, 0.61))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
