@@ -6,7 +6,7 @@ var main
 
 
 func _initialize() -> void:
-	create_timer(20.0).timeout.connect(func():
+	create_timer(26.0).timeout.connect(func():
 		push_error("Сценарий не завершился")
 		quit(1))
 	_run.call_deferred()
@@ -139,11 +139,8 @@ func _run() -> void:
 	_key(KEY_E, false)
 	await _ticks(2)
 	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
-	var stack := main.world.get_node("AirStack") as Node3D
-	var ladder := stack.get_node_or_null("LadderRungs") as MultiMeshInstance3D
-	var rail := stack.get_node_or_null("LadderLeft") as MeshInstance3D
-	_check(rail != null and rail.position.y + rail.scale.y * 0.5 >= 28.0 \
-		and ladder != null and ladder.multimesh.instance_count >= 90, "Лестница доходит до облаков")
+	var stack := main.world.get_node("AirKiosk/DeliveryLine") as Node3D
+	_check(not main.world.has_node("AirStack"), "Маршрут начинается на ларьке")
 	_check(not stack.has_node("AirPulse"), "До продажи труба не активна")
 	var air_before: float = main.state.air_percent
 	_check(is_equal_approx(air_before, 99.99), "Воздух убывает при сборе")
@@ -167,7 +164,13 @@ func _run() -> void:
 		_check(paint.get_shader_parameter("wave_count") > 0, "При продаже стенки трубы расширяются")
 	await _ticks(300)
 	if shaft != null:
-		_check(shaft.mesh.material.get_shader_parameter("wave_count") == 0, "После выброса труба сужается")
-	_check(not stack.has_node("AirPulse"), "Выброс завершается")
+		_check(shaft.mesh.material.get_shader_parameter("wave_count") == 0, "После доставки труба сужается")
+	_check(not stack.has_node("AirPulse"), "Доставка завершается")
+	_check(main.world.get("stored_air") == 1.0, "Один полный пакет доставлен в накопитель")
+	main.world.dispatch_air(0.025)
+	main.world.dispatch_air(0.05)
+	_check(main.world.stored_air == 1.0, "В пути объём ещё не зачислен")
+	await _ticks(300)
+	_check(is_equal_approx(main.world.stored_air, 2.5), "Две доставки учитывают частичный пакет")
 	print("integration: ошибок: ", failures)
 	quit(1 if failures else 0)

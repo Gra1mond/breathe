@@ -1,9 +1,10 @@
 extends Node3D
-## A short intake swirl, a pressure wave along the stack and a dispersing puff.
+signal delivered
 
 const DELAY := 0.86
-const ASCENT := 3.47
-const FINISH := DELAY + ASCENT + 1.65
+const TRANSIT := 3.65
+const FINISH := DELAY + TRANSIT
+var _length: float
 
 var pressure := Vector2.ZERO
 var _elapsed := 0.0
@@ -14,15 +15,16 @@ var _bands: Array[MeshInstance3D] = []
 var _wisps: Array[MeshInstance3D] = []
 
 
-func launch(intake: Vector3, volume: float) -> void:
+func launch(intake: Vector3, volume: float, length_m: float) -> void:
+	_length = length_m
 	_intake = intake
 	_strength = lerpf(0.53, 1.0, clampf(volume, 0, 1))
 	_lamp.light_color = Color("7dfaff")
 	_lamp.shadow_enabled = false
 	add_child(_lamp)
 	var hoop := TorusMesh.new()
-	hoop.inner_radius = 0.66
-	hoop.outer_radius = 0.716
+	hoop.inner_radius = 0.213
+	hoop.outer_radius = 0.241
 	hoop.rings = 36
 	hoop.ring_segments = 8
 	for i in 3:
@@ -55,25 +57,24 @@ func launch(intake: Vector3, volume: float) -> void:
 func _process(delta: float) -> void:
 	_elapsed += delta
 	if _elapsed >= FINISH:
+		delivered.emit()
 		queue_free()
 		return
-	var t := clampf((_elapsed - DELAY) / ASCENT, 0, 1)
-	var height := 0.58 + 28.0 * (0.32*t + 0.68*t*t)
-	var envelope := smoothstep(0.0,0.07,t) * (1.0 - smoothstep(0.84,1.0,t))
-	pressure = Vector2(height, envelope * _strength)
+	var t := clampf((_elapsed - DELAY) / TRANSIT, 0, 1)
+	var distance := t * _length
+	var envelope := smoothstep(0, 0.055, t) * (1.0 - smoothstep(0.92, 1.0, t))
+	pressure = Vector2(distance, envelope * _strength)
 	var charging := _elapsed < DELAY
-	_lamp.position = _intake + Vector3.UP*0.22 if charging else Vector3.UP*height
-	_lamp.omni_range = 1.28 if charging else 2.85
-	_lamp.light_energy = _strength * (sin(PI*_elapsed/DELAY) if charging else 3.8 * (1.0 - smoothstep(0.8,1.0,t)))
+	_lamp.position = _intake if charging else Vector3.UP * distance
+	_lamp.omni_range = 1.28 if charging else 2.4
+	_lamp.light_energy = _strength * (sin(PI*_elapsed/DELAY) if charging else 3.2 * envelope)
 	for i in _bands.size():
-		var band := _bands[i]
-		var y := height - i * (0.3 + t*0.62)
-		band.visible = not charging and y > 0.43 and t < 1.0
-		band.position.y = y
-		var radius := 1.0 + pressure.y * 0.47 * (1.0 - smoothstep(0.0,1.65,height-y))
-		band.scale = Vector3(radius, 2.8 - i*0.74, radius)
-		var paint := band.material_override as StandardMaterial3D
-		paint.albedo_color.a = maxf(0, 1.0 - i*0.19 - smoothstep(0.76,1.0,t))
+		var ring := _bands[i]
+		ring.position.y = distance - i * 0.34
+		ring.visible = ring.position.y > 0
+		var radius := 1.0 + pressure.y * 0.49 * exp(-1.36 * pow(i * 0.34, 2))
+		ring.scale = Vector3(radius, 3.0 - i*0.7, radius)
+		(ring.material_override as StandardMaterial3D).albedo_color.a = (1.0 - 0.19*i) * envelope
 	for i in _wisps.size():
 		var puff := _wisps[i]
 		var seed := float(i) / _wisps.size()
@@ -82,16 +83,11 @@ func _process(delta: float) -> void:
 		var opacity: float
 		if charging:
 			var u := fposmod(_elapsed*1.6 + seed,1.0)
-			puff.position = _intake + radial * 0.24*(1.0-u) + Vector3.UP * 0.52*(1.0-u)
+			puff.position = _intake + global_basis.inverse() * (radial * 0.24 + Vector3.UP * 0.52) * (1.0-u)
 			puff.scale = Vector3.ONE * 0.15 * _strength
 			opacity = 0.86*sin(PI*u)
-		elif t < 0.86:
-			puff.position = radial*(0.62+0.12*seed) + Vector3.UP*(height - seed*(1.1 + t*2.7))
-			puff.scale = Vector3(0.2,0.68,1.0) * (1.0+t)
-			opacity = _strength*(1.0-seed)*smoothstep(0.48,1.0,puff.position.y)*(1.0-smoothstep(0.79,0.86,t))
 		else:
-			var u := clampf((_elapsed - DELAY - ASCENT*0.86 - seed*0.39)/1.72,0,1)
-			puff.position = Vector3.UP*(22.8+u*(6.0+5.0*seed)) + radial*u*3.1 + Vector3.RIGHT*u*u*3.5
-			puff.scale = Vector3.ONE*(0.5+u*5.2)*_strength
-			opacity = sin(u*PI)*0.82
+			puff.position = radial * (0.32 + seed*0.08) + Vector3.UP * (distance - seed*1.15)
+			puff.scale = Vector3.ONE * 0.16
+			opacity = envelope * (1.0-seed) * smoothstep(0, 0.5, puff.position.y)
 		(puff.material_override as ShaderMaterial).set_shader_parameter("opacity", opacity)

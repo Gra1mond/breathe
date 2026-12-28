@@ -67,7 +67,7 @@ var _bridge_readout: Label3D
 var _wind_time := 0.0
 var _seconds := 0.0
 var _light_tick := 0.0
-var _stack_paints: Array[ShaderMaterial] = []
+var _pipe_material: ShaderMaterial
 var _pulses: Array[Node3D] = []
 var _night := 0.0
 var _twilight := 0.0
@@ -90,6 +90,12 @@ var _moon: Sprite3D
 var _cloud_layers: Array[Node3D] = []
 var _register: Label3D
 var _needle: Node3D
+var stored_air := 0.0
+var _reserve_display: Label3D
+var _glass: ShaderMaterial
+var _surge: Tween
+var _line_length: float
+var _delivery_line: Node3D
 var _gauge_motion: Tween
 var _guards: Array[Sprite3D] = []
 var _vent_wisp: ShaderMaterial
@@ -108,7 +114,7 @@ func _ready() -> void:
 	var crossing_house := _build_crossing()
 	_build_city(crossing_house)
 	_build_vents()
-	_build_stack()
+	_build_reserve()
 	_build_light()
 	_build_sky_art()
 	for point in [Vector3(-2.65, 2.45, -2.5), Vector3(5, 2.2, -3.4), Vector3(-5.4, 2.6, -1.5)]:
@@ -356,11 +362,18 @@ func _fit_counters() -> void:
 	disc.rings = 0
 	_mesh(gauge,disc,Vector3.ZERO,Vector3(0.41,0.065,0.41),INK).rotation.x = PI/2
 	_mesh(gauge,disc,Vector3(0,0,0.068),Vector3(0.35,0.008,0.35),CREAM).rotation.x = PI/2
-	for i in 11:
-		var angle := lerpf(-2.0,2.0,i/10.0)
-		var tick := _box(gauge,Vector3(sin(angle)*0.14,cos(angle)*0.14,0.08),
-			Vector3(0.012,0.034,0.006), CORAL if i > 7 else INK)
+	_mesh(gauge, disc, Vector3(0,0,0.064), Vector3(0.389,0.009,0.389), Color("c48c4e")).rotation.x = PI/2
+	for i in 41:
+		var angle := lerpf(-1.85, 1.85, i / 40.0)
+		var major := i % 4 == 0
+		var axis := Vector3(sin(angle), cos(angle), 0)
+		if i % 8 == 0:
+			_letter(gauge, str(i / 4), axis * 0.104 + Vector3.BACK * 0.079, 40, 0.00072, INK)
+		var tick := _box(gauge,axis * (0.144 if major else 0.154) + Vector3.BACK * 0.08,
+			Vector3(0.009,0.036,0.005) if major else Vector3(0.004,0.016,0.005), CORAL if i >= 32 else INK)
 		tick.rotation.z = -angle
+	_letter(gauge, "bar", Vector3(0,-0.064,0.079), 40, 0.00086, INK)
+	_mesh(gauge, disc, Vector3(0,0,0.111), Vector3(0.023,0.005,0.023), Color("d89b4c")).rotation.x = PI/2
 	_needle = _group(gauge,"Needle",Vector3(0,0,0.089))
 	_box(_needle,Vector3(0,0.052,0),Vector3(0.015,0.146,0.008),Color("cd482d"))
 	_needle.rotation.z = 1.85
@@ -375,13 +388,8 @@ func _fit_counters() -> void:
 	for i in 5:
 		_box(stall, Vector3(-0.72, 1.241, 0.105 + i * 0.045), Vector3(0.222, 0.003, 0.006), steel)
 	_box(stall, Vector3(-0.50, 1.21, 0.21), Vector3(0.018, 0.019, 0.225), CORAL).rotation.y = -0.23
-	_box(stall, Vector3(-1.22, 1.30, 0.12), Vector3(0.4, 0.2, 0.38), steel)
-	_box(stall,Vector3(-1.22,1.417,0.05),Vector3(0.29,0.048,0.18),steel)
-	_box(stall, Vector3(-1.22, 1.482, 0.05), Vector3(0.39, 0.11, 0.24), INK)
-	_box(stall, Vector3(-1.22, 1.482, 0.174), Vector3(0.28, 0.066, 0.012), MINT)
-	_register = _letter(stall,"0.00",Vector3(-1.22,1.482,0.184),40,0.0012,INK)
-	for i in 4:
-		_box(stall, Vector3(-1.35 + i*0.085, 1.407, 0.24), Vector3(0.058,0.023,0.055), CREAM)
+	var till := _cash_register(stall, Vector3(-1.22, 1.20, 0.11), 1.0)
+	_register = _letter(till, "0.00", Vector3(0, 0.287, 0.025), 48, 0.0011, MINT)
 	var card := _group(stall, "Tariff", Vector3(1.43, 1.89, 0.36))
 	_box(card, Vector3.ZERO, Vector3(0.53, 0.69, 0.04), INK)
 	var paper := _box(card, Vector3(0,0,0.021), Vector3(0.487, 0.638, 0.012), CREAM)
@@ -434,20 +442,23 @@ func _fit_counters() -> void:
 	bulb.light_energy = 0.56
 	bulb.omni_range = 1.18
 	bay.add_child(bulb)
-	_box(bay, Vector3(-0.45,1.231,1.026), Vector3(0.308,0.169,0.285), Color("507678"))
-	_box(bay, Vector3(-0.45,1.334,0.982), Vector3(0.283,0.119,0.169), INK)
-	_box(bay, Vector3(-0.45,1.338,1.073), Vector3(0.20,0.053,0.013), MINT)
-	for i in 4:
-		_box(bay, Vector3(-0.555+i*0.066,1.32,1.12), Vector3(0.044,0.017,0.046), CREAM)
+	_cash_register(bay, Vector3(-0.49, 1.144, 1.075), 0.80)
 	_box(bay, Vector3(0.48,1.157,0.924), Vector3(0.28,0.026,0.19), wood)
 	_box(bay, Vector3(0.48,1.175,0.924), Vector3(0.26,0.012,0.18), CREAM)
 	for i in 4:
 		_box(bay,Vector3(0.48,1.182,0.87+i*0.03),Vector3(0.185,0.003,0.005),steel)
 	_box(bay,Vector3(0.634,1.151,0.924),Vector3(0.014,0.014,0.19),CORAL).rotation.y = -0.17
-	_box(bay,Vector3(-0.45,1.338,1.082),Vector3(0.14,0.009,0.006),INK)
 	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
 	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
 	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
+
+
+func _cash_register(parent: Node3D, at: Vector3, factor: float) -> Node3D:
+	var till := preload("res://game/models/register.glb").instantiate() as Node3D
+	till.position = at
+	till.scale = Vector3.ONE * factor
+	parent.add_child(till)
+	return till
 
 
 func _fit_intake_storage(stall: Node3D, wood: Color, steel: Color) -> void:
@@ -487,8 +498,8 @@ func _fit_intake_storage(stall: Node3D, wood: Color, steel: Color) -> void:
 		_mesh(tank, cylinder, Vector3(0, 0.208, 0), Vector3(0.164, 0.208, 0.164), enamel)
 		_mesh(tank, SphereMesh.new(), Vector3(0, 0.415, 0), Vector3(0.164, 0.136, 0.164), enamel)
 		_mesh(tank, cylinder, Vector3(0, 0.28, 0), Vector3(0.167, 0.041, 0.167), CREAM)
-		_mesh(tank, cylinder, Vector3(0, 0.497, 0), Vector3(0.056, 0.035, 0.056), wood)
-		_box(tank, Vector3(0, 0.535, 0), Vector3(0.119, 0.026, 0.043), CORAL)
+		tank.add_child(preload("res://game/models/fittings.glb").instantiate())
+		_letter(tank, "AIR", Vector3(0, 0.28, 0.085), 36, 0.001, INK)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 2.42, -0.34)
 	lamp.light_color = Color("ffe3bc")
@@ -1166,91 +1177,108 @@ func dispatch_air(revenue: float) -> void:
 	_gauge_motion.tween_property(_needle,"rotation:z",1.85,0.93).set_trans(Tween.TRANS_SINE)
 	var pulse := preload("res://game/world/air_pulse.gd").new()
 	pulse.name = "AirPulse"
-	$AirStack.add_child(pulse, true)
+	_delivery_line.add_child(pulse, true)
 	_pulses.append(pulse)
-	pulse.tree_exiting.connect(_pulses.erase.bind(pulse))
+	pulse.tree_exiting.connect(func():
+		_pulses.erase(pulse)
+		_update_pressure()
+	)
 	var intake: Vector3 = $AirKiosk.to_global(Vector3(0.93, 1.28, 0.08))
-	pulse.launch($AirStack.to_local(intake), revenue / preload("res://game/core/balance.gd").BAG_PRICE)
+	var volume: float = revenue / preload("res://game/core/balance.gd").BAG_PRICE
+	pulse.delivered.connect(_receive_air.bind(volume), CONNECT_ONE_SHOT)
+	pulse.launch(_delivery_line.to_local(intake), volume, _line_length)
+
+
+func _receive_air(volume: float) -> void:
+	stored_air += volume
+	_reserve_display.text = "%.2f" % stored_air
+	# Compress the scale so even the first bag is visible in a long playthrough.
+	_glass.set_shader_parameter("level", stored_air / (stored_air + 6.0))
+	if _surge:
+		_surge.kill()
+	_glass.set_shader_parameter("surge", 1.0)
+	_surge = create_tween()
+	_surge.tween_property(_glass, "shader_parameter/surge", 0.0, 1.4)
 
 
 func _update_pressure() -> void:
-	# Several inventory slots can be sold before the first pulse reaches the cloud.
+	# Several deliveries can be in flight at once.
 	var waves := PackedVector2Array()
 	for pulse in _pulses:
 		if pulse.pressure.y > 0.0 and waves.size() < 8:
 			waves.append(pulse.pressure)
 	var count := waves.size()
 	waves.resize(8)
-	for paint in _stack_paints:
-		paint.set_shader_parameter("wave_count", count)
-		paint.set_shader_parameter("waves", waves)
+	_pipe_material.set_shader_parameter("wave_count", count)
+	_pipe_material.set_shader_parameter("waves", waves)
 
 
-func _stack_paint(stack: Node3D, tint: Color) -> ShaderMaterial:
-	var paint := ShaderMaterial.new()
-	paint.shader = preload("res://game/world/stack.gdshader")
-	paint.set_shader_parameter("axis", Vector2(stack.global_position.x, stack.global_position.z))
-	paint.set_shader_parameter("tint", tint)
-	_stack_paints.append(paint)
-	return paint
-
-
-func _build_stack() -> void:
-	var stack := _body(self, "AirStack", Vector3(7.04, 0, -2.29))
-	_shape(stack, Vector3(0, 1.65, 0), Vector3(1.21, 3.3, 1.21))
-	_box(stack, Vector3(0, 0.21, 0), Vector3(1.41, 0.42, 1.41), INK)
+func _build_reserve() -> void:
+	var tank := _body($Crossing/Neighbor, "AirReserve", Vector3(-0.46, 0, -1.12))
+	_shape(tank, Vector3(0, 2.25, 0), Vector3(2.14, 4.5, 2.14))
+	var drum := CylinderMesh.new()
+	drum.radial_segments = 64
+	drum.rings = 0
+	var steel := _material(EDGE).duplicate() as StandardMaterial3D
+	steel.metallic = 0.62
+	steel.roughness = 0.29
+	var enamel := Color("25575c")
+	for y: float in [0.48, 4.07]:
+		_mesh(tank, drum, Vector3.UP * y, Vector3(2.22, 0.24, 2.22), enamel)
+		for dy: float in [-0.20, 0.20]:
+			_mesh(tank, drum, Vector3.UP * (y+dy), Vector3(2.28, 0.042, 2.28), EDGE).material_override = steel
+		for i in 12:
+			var pin := Vector3(sin(i*PI/6), 0, cos(i*PI/6)) * 1.104
+			_mesh(tank, SphereMesh.new(), pin + Vector3.UP*y, Vector3.ONE * 0.092, Color("d2a35e"))
+	_mesh(tank, drum, Vector3.UP * 0.13, Vector3(2.12, 0.13, 2.12), INK)
+	_mesh(tank, SphereMesh.new(), Vector3.UP * 4.27, Vector3(2.1, 0.65, 2.1), enamel)
+	for x: float in [-0.97, 0.97]:
+		for z: float in [-0.43, 0.43]:
+			_mesh(tank, drum, Vector3(x, 2.27, z), Vector3(0.083, 1.59, 0.083), EDGE).material_override = steel
+	var glass := _mesh(tank, drum, Vector3.UP*2.275, Vector3(2.03, 1.565, 2.03), MINT)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_glass = ShaderMaterial.new()
+	_glass.shader = preload("res://game/world/flask.gdshader")
+	var texture := NoiseTexture2D.new()
+	texture.seamless = true
+	texture.noise = FastNoiseLite.new()
+	_glass.set_shader_parameter("frost", texture)
+	glass.material_override = _glass
+	for i in 21:
+		var width := 0.27 if i % 5 == 0 else 0.13
+		var mark := _box(tank, Vector3(0, 0.83 + i*0.145, 1.02), Vector3(width, 0.024, 0.012), CREAM)
+		mark.rotate_y(0.48)
+		mark.position = mark.position.rotated(Vector3.UP, 0.48)
+	_box(tank, Vector3(0, 0.56, 1.075), Vector3(1.43, 0.61, 0.16), INK)
+	_letter(tank, "РЕЗЕРВ", Vector3(0, 0.70, 1.165), 52, 0.0043, CREAM)
+	_reserve_display = _letter(tank, "0.00", Vector3(0, 0.43, 1.165), 56, 0.0047, MINT)
+	var start := Vector3(0.94, 3.51, -0.55)
+	_mesh($AirKiosk, drum, start - Vector3.UP*0.37, Vector3(0.44, 0.37, 0.44), enamel)
+	_mesh($AirKiosk, drum, start - Vector3.UP*0.44, Vector3(0.64, 0.06, 0.64), EDGE).material_override = steel
+	_mesh($AirKiosk, SphereMesh.new(), start, Vector3.ONE*0.57, enamel)
+	_delivery_line = _group($AirKiosk, "DeliveryLine", start)
+	var end := tank.global_position + Vector3.UP*4.07
+	_delivery_line.look_at(end)
+	_delivery_line.rotate_object_local(Vector3.RIGHT, -PI/2)
+	_line_length = _delivery_line.global_position.distance_to(end) - 1.0
 	var shaft := CylinderMesh.new()
 	shaft.radial_segments = 24
-	shaft.top_radius = 0.39
-	shaft.bottom_radius = 0.56
-	shaft.height = 65.0
-	shaft.rings = 325
-	shaft.material = _stack_paint(stack, Color.TRANSPARENT)
+	shaft.top_radius = 0.20
+	shaft.bottom_radius = 0.20
+	shaft.height = _line_length
+	shaft.rings = 128
+	_pipe_material = ShaderMaterial.new()
+	_pipe_material.shader = preload("res://game/world/stack.gdshader")
+	_pipe_material.set_shader_parameter("length_m", _line_length)
+	shaft.material = _pipe_material
 	var tube := MeshInstance3D.new()
 	tube.name = "Shaft"
 	tube.mesh = shaft
-	tube.position.y = 32.6
-	tube.extra_cull_margin = 0.5
-	tube.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	stack.add_child(tube)
-	var metal := _stack_paint(stack, INK)
-	var chrome := _stack_paint(stack, EDGE)
-	for level: float in [0.46, 0.65, 2.8, 5.8, 8.8, 11.8, 14.8, 17.8]:
-		var collar := CylinderMesh.new()
-		collar.height = 0.135
-		collar.top_radius = 0.62 - level * 0.003
-		collar.bottom_radius = collar.top_radius
-		_mesh(stack, collar, Vector3.UP*level, Vector3.ONE, INK).material_override = metal
-	# Follow the taper to the same fade-out height as the shaft.
-	const TOP := 61.0
-	const BASE := 0.3
-	const PITCH := 0.31
-	const TAPER := 0.17 / 65.0
-	var upright := BoxMesh.new()
-	upright.subdivide_height = 320
-	var middle := (TOP + BASE) * 0.5
-	for x: float in [-0.185,0.185]:
-		var rail := _mesh(stack, upright, Vector3(x, middle, 0.63 - middle*TAPER),
-			Vector3(0.037, TOP - BASE, 0.039), EDGE)
-		rail.name = "LadderLeft" if x < 0 else "LadderRight"
-		rail.rotation.x = -atan(TAPER)
-		rail.material_override = chrome
-		rail.extra_cull_margin = 0.5
-	var steps := MultiMesh.new()
-	steps.transform_format = MultiMesh.TRANSFORM_3D
-	var rung := BoxMesh.new()
-	rung.size = Vector3(0.41, 0.032, 0.036)
-	steps.mesh = rung
-	steps.instance_count = floori((TOP - 0.65) / PITCH) + 1
-	for i in steps.instance_count:
-		var y := 0.65 + PITCH*i
-		steps.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(0, y, 0.636 - y*TAPER)))
-	var ladder := MultiMeshInstance3D.new()
-	ladder.name = "LadderRungs"
-	ladder.multimesh = steps
-	ladder.material_override = chrome
-	ladder.extra_cull_margin = 0.5
-	stack.add_child(ladder)
+	tube.position.y = _line_length / 2
+	tube.extra_cull_margin = 0.13
+	_delivery_line.add_child(tube)
+	for y: float in [0.3, _line_length - 0.15]:
+		_mesh(_delivery_line, drum, Vector3.UP*y, Vector3(0.56, 0.075, 0.56), EDGE).material_override = steel
 
 
 func _air_particles(parent: Node3D, at: Vector3, chimney: bool) -> void:

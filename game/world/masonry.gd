@@ -39,7 +39,7 @@ func _init() -> void:
 func apply(paint: StandardMaterial3D) -> void:
 	paint.uv1_triplanar = true
 	paint.uv1_world_triplanar = true
-	paint.uv1_scale = Vector3.ONE * 0.32
+	paint.uv1_scale = Vector3.ONE * 0.94
 	paint.albedo_texture = albedo
 	paint.normal_enabled = true
 	paint.normal_texture = normal

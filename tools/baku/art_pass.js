@@ -1,7 +1,7 @@
 // Baku 0.7.5 — run in a fresh session with this directory as script root.
 // params.out is a directory inside the script root; params.preview adds turnarounds; params.houseOnly exports the house and its editable scene.
 import { batch, vent } from './rooftop.js';
-import { bag, bridge, cartoonCar, house, kiosk, ledTv, screenPedestal, shopFacade, skyline } from './props.js';
+import { register, fittings, bag, bridge, cartoonCar, house, kiosk, ledTv, screenPedestal, shopFacade, skyline } from './props.js';
 
 const startup = {Camera:'CAMERA', Cube:'MESH', Light:'LIGHT'};
 const initial = Array.from(D.objects);
@@ -12,7 +12,12 @@ C.scene.display.shading.color_type = 'MATERIAL';
 C.scene.display.shading.show_cavity = true;
 C.scene.display.shading.cavity_type = 'BOTH';
 const out = params.out;
-const assets = [
+const instruments = [
+  ['register', [['Cash register', register]]],
+  ['fittings', [['Cylinder hardware', fittings]]],
+];
+const assets = params.instrumentsOnly ? instruments : [
+  ...instruments,
   ['air_bag',[['Air pouch',bag]], [0,0,.125], [.24,.57,.22]],
   ['bridge',[['Retractable bridge',bridge]], [0,0,-.08], [2.76,4.20,3.1]],
   ['kiosk',[['KioskBody',()=>kiosk('body')],['CanvasHem',()=>kiosk('hem'),[0,-.63,2.64]]],

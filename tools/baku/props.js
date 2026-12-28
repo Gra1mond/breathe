@@ -31,6 +31,43 @@ for (const [key,name,hex,rough,metal] of [
 const B = block;
 const beam=(name,a,b,w,key)=>tube(name,[a,b],w/Math.SQRT2,key,4);
 
+export function register() {
+  B('Rubber foot',[0,0,.012],[.398,.366,.024],'uiInk',.009);
+  B('Till',[0,0,.065],[.41,.375,.094],'teal',.016);
+  B('Inset drawer',[0,-.188,.065],[.364,.012,.064],'uiInk',.005);
+  B('Drawer front',[0,-.196,.065],[.35,.012,.052],'bluegray',.005);
+  B('Pull',[0,-.21,.066],[.118,.023,.016],'shopCrown',.005);
+  B('Waist trim',[0,0,.117],[.41,.375,.016],'shopCrown',.007);
+  B('Motor housing',[0,.081,.19],[.393,.205,.157],'cream',.027);
+  B('Sloping keyboard',[0,-.072,.152],[.388,.232,.078],'cream',.012,.29);
+  B('Key well',[0,-.078,.192],[.35,.18,.014],'screen',.006,.29);
+  for(let row=0;row<3;row++) for(let col=0;col<7;col++) {
+    const key=col===6?'coral':col===0?'mint':'cream';
+    B('Key',[(col-3)*.047,-.134+row*.055,.191+row*.0165],[.038,.041,.023],key,.005,.29,0,1);
+  }
+  B('Display bezel',[0,.063,.287],[.377,.144,.105],'teal',.02);
+  B('Brass frame',[0,-.011,.287],[.316,.012,.077],'shopCrown',.005);
+  B('Readout',[0,-.019,.287],[.3,.008,.063],'screen',.003);
+  B('Receipt slot',[-.09,.077,.341],[.14,.033,.009],'uiInk',.004);
+  B('Paper',[-.09,.081,.373],[.115,.004,.067],'cream',0,-.14);
+  for(let i=0;i<3;i++) B('Print',[-.096,.076+i*.0014,.367+i*.01],[.074,.002,.003],'bluegray',0);
+}
+
+export function fittings() {
+  cylinder('Boot',[0,0,.017],.086,.034,'uiInk');
+  cylinder('Foot band',[0,0,.037],.084,.008,'shopCrown');
+  cylinder('Collar',[0,0,.471],.049,.029,'uiInk');
+  cylinder('Regulator',[0,0,.505],.032,.05,'shopBody',false,8);
+  cylinder('Stem',[0,0,.536],.012,.028,'bluegray');
+  cylinder('Handwheel',[0,0,.554],.053,.019,'coral',false,12);
+  cylinder('Nut',[0,0,.566],.014,.009,'pale',false,6);
+  cylinder('Port',[0,-.041,.507],.023,.043,'shopCrown',true,8);
+  cylinder('Socket',[0,-.064,.507],.014,.005,'uiInk',true,12);
+  tube('Hose',[[.018,0,.505],[.059,0,.503],[.083,-.03,.473],[.087,-.048,.403],[.072,-.07,.31],[.045,-.076,.218]],.009,'uiInk');
+  cylinder('Clamp',[0,0,.208],.086,.022,'bluegray');
+  B('Catch',[.042,-.075,.208],[.031,.021,.036],'uiInk',.004);
+}
+
 export function kiosk(part) {
   const profile=[[-.98,3.04],[-.70,3.025],[-.38,2.978],[-.06,2.898],[.26,2.787],[.63,2.64]];
   if(part==='hem') {
@@ -240,11 +277,12 @@ export function house() {
         windowShape('Deep plum window reveal',side,x,z-.025,w-.20,h-.235,.136,.06,'shadow');
         windowShape('Cartoon window glazing',side,x,z-.037,w-.31,h-.36,.147,.022,lit?'paneLit':'pane');
         const localX=side>=2?-x:x;
-        face('Painted sash rail',side,localX,z-.074,w-.29,.07,.042,'teal',.139,flat);
-        face('Painted upright sash',side,localX,z+.106,.047,h*.51,.034,'teal',.141,flat);
-        face('Wide sandstone sill',side,localX,z-h*.49,w+.10,.15,.28,'limestone',-.020);
-        if(floor<4) face('Painted reflection',side,
-          (side>=2?-1:1)*(x-.21),z+.163,.072,.232,.020,lit?'limestone':'glint',.146,flat);
+        const paneH=h-.36, paneW=w-.31;
+        face('Transom',side,localX,z-.037+paneH*.14,paneW+.024,.052,.026,'teal',.144,flat);
+        face('Fixed mullion',side,localX,z-.037,.044,paneH+.018,.025,'teal',.143,flat);
+        face('Limestone sill',side,localX,z-h*.49,w+.07,.112,.207,'limestone',-.01,flat);
+        face('Sill shadow',side,localX,z-h*.49-.078,w-.05,.045,.112,'shadow',0,flat);
+        if(top) face('Arch keystone',side,localX,z+h*.47,.165,.191,.144,'limestone',0,flat);
       }
       for(const s of [-1,1]) face('Alternating corner stones',side,s*(width/2-.175),z-.59,
         floor%2?.26:.34,.32,.052,stone,0,flat);
@@ -263,10 +301,18 @@ export function house() {
     front('Ground-floor display glass',s*1.70,-16.39,.77,1.14,.039,'pane',.155);
     front('Ground-floor apron',s*1.70,-17.31,.92,.33,.105,'clayDark',.047);
   }
+  for(const x of [-2.84,2.84]) {
+    cylinder('Copper downpipe',[x,-2.433,-7.77],.055,14.25,'teal',false,12);
+    for(let i=0;i<6;i++) {
+      const z=-1.24-i*2.52;
+      B('Wall clamp',[x,-2.40,z],[.18,.13,.057],'shadow',0);
+      cylinder('Socket',[x,-2.433,z],.069,.093,'bluegray',false,12);
+    }
+  }
   // Exterior fire escape: alternating two flights, decks and simplified guard rails.
   const x0=-1.56;
   for(let i=0;i<5;i++) {
-    const z=-2.19-i*2.32;
+    const z=-2.64-i*2.25;
     B('Fire-escape platform',[x0,-2.74,z],[1.46,.80,.073],'uiInk',.013);
     B('Fire-escape front rail',[x0,-3.122,z+.53],[1.49,.044,.046],'uiInk',.009);
     for(const s of [-1,1]) {
@@ -276,10 +322,10 @@ export function house() {
     if(i<4) {
       const s=i%2?1:-1;
       for(const y of [-2.66,-3.11]) {
-        beam('Fire-stair stringer',[x0-s*.62,y,z],[x0+s*.62,y,z-2.32],.063,'uiInk');
-        beam('Fire-stair banister',[x0-s*.62,y,z+.53],[x0+s*.62,y,z-1.79],.043,'uiInk');
+        beam('Fire-stair stringer',[x0-s*.62,y,z],[x0+s*.62,y,z-2.25],.063,'uiInk');
+        beam('Fire-stair banister',[x0-s*.62,y,z+.53],[x0+s*.62,y,z-1.72],.043,'uiInk');
       }
-      for(let step=1;step<9;step++) trim('Fire-stair tread',[x0+s*(-.62+step*1.24/9),-2.885,z-step*2.32/9],
+      for(let step=1;step<9;step++) trim('Fire-stair tread',[x0+s*(-.62+step*1.24/9),-2.885,z-step*2.25/9],
         [.19,.49,.039],'bluegray');
     }
   }
