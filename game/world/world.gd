@@ -414,13 +414,15 @@ func _fit_counters() -> void:
 			_box(bay,spine,Vector3(0.058,0.20,0.25),[wood,CREAM,CORAL,MINT][i])
 			for dy in [-0.065,0.05]:
 				_box(bay,spine+Vector3(0,dy,0.128),Vector3(0.052,0.014,0.006),INK)
-	# Labelled tins and shelf lips frame the clerk's silhouette.
-	for side: float in [-1,1]:
-		_box(bay,Vector3(side*0.49,1.465,0.415),Vector3(0.244,0.245,0.20),INK)
-		_box(bay,Vector3(side*0.49,1.465,0.519),Vector3(0.205,0.194,0.012),Color("bb6548") if side < 0 else Color("378885"))
-		_letter(bay,"01" if side < 0 else "02",Vector3(side*0.49,1.47,0.531),48,0.00165,CREAM)
-		_box(bay,Vector3(side*0.49,1.59,0.418),Vector3(0.26,0.025,0.22),CREAM)
+		# Slotted steel uprights on the front corners of the stock rack.
+		for x in [0.356,0.624]:
+			_box(bay,Vector3(side*x,1.51,0.566),Vector3(0.022,0.82,0.024),steel)
+			for i in 8:
+				_box(bay,Vector3(side*x,1.155+i*0.1,0.579),Vector3(0.008,0.024,0.004),INK)
 		_box(bay,Vector3(side*0.49,1.64,0.58),Vector3(0.22,0.033,0.018),Color("dcac63"))
+	_stock_item(bay,preload("res://game/models/wooden.glb"),Vector3(-0.49,1.326,0.423),0.116)
+	_stock_item(bay,preload("res://game/models/cardboard.glb"),Vector3(0.49,1.411,0.42),0.092)
+	_stock_item(bay,preload("res://game/models/extinguisher.glb"),Vector3(0.563,1.099,0.71),0.112)
 	_box(bay, Vector3(0,1.82,-0.063), Vector3(0.46,0.27,0.03), INK)
 	for i in 5:
 		_box(bay, Vector3(0,1.73+i*0.042,-0.039), Vector3(0.39,0.014,0.025), steel)
@@ -442,10 +444,17 @@ func _fit_counters() -> void:
 	for i in 4:
 		_box(bay,Vector3(0.48,1.182,0.87+i*0.03),Vector3(0.185,0.003,0.005),steel)
 	_box(bay,Vector3(0.634,1.151,0.924),Vector3(0.014,0.014,0.19),CORAL).rotation.y = -0.17
-	_letter(bay,"0.00",Vector3(-0.45,1.338,1.083),40,0.00094,INK)
+	_box(bay,Vector3(-0.45,1.338,1.082),Vector3(0.14,0.009,0.006),INK)
 	_box(shop, Vector3(0.45,1.167,1.225), Vector3(0.234,0.055,0.193), INK)
 	_mesh(shop, SphereMesh.new(), Vector3(0.45,1.20,1.22), Vector3(0.18,0.17,0.18), Color("e6ad58"))
 	_box(shop, Vector3(0.45,1.286,1.22), Vector3(0.043,0.024,0.043), INK)
+
+
+func _stock_item(parent: Node3D, scene: PackedScene, at: Vector3, factor: float) -> void:
+	var item := scene.instantiate() as Node3D
+	item.scale *= factor
+	item.position = at
+	parent.add_child(item)
 
 
 func _carton(parent: Node3D, at: Vector3, size: float, label: Color) -> void:

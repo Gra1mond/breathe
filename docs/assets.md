@@ -19,3 +19,11 @@ ba --session breathe-tank script tools/baku/water_tower.js --root .
 ## Импорт
 
 Запусти `godot --headless --path . --import` в чистой копии. Сохрани рядом с GLB файл `.glb.import`. Проверь [сцену днём и ночью](rendering.md). Для запуска игры достаточно экспортированных GLB.
+
+## Реквизит магазина
+
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Файлы без изменений, масштаб и положение заданы в сцене.
+
+- [Cardboard Box – PSX Style](https://sketchfab.com/3d-models/cardboard-box-psx-style-e8e936db3531424ca27da68ae43385f8) — Claudjr96 (https://sketchfab.com/Claudjr96), `cardboard.glb`.
+- [PS1 Fire Extinguisher – Low Poly 3D Model](https://sketchfab.com/3d-models/ps1-fire-extinguisher-low-poly-3d-model-600875e605494dcc8b8d5082912b3505) — Claudjr96 (https://sketchfab.com/Claudjr96), `extinguisher.glb`.
+- [Wooden Box Low Poly Model](https://sketchfab.com/3d-models/wooden-box-low-poly-model-10416ceb5eb84c1e88d7eb336eae25f3) — Andrey.V (https://sketchfab.com/Andrey.V), `wooden.glb`.
