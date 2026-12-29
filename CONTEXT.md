@@ -36,7 +36,7 @@
 | Крыша, город, табло, мостик | `game/world/world.tscn` | `tests/world/run.gd` |
 | Фасады, окна, кровли и частицы | `game/world/architecture.gd`, `room.gdshaderinc`, `masonry.gd`, `roof_air.gd` | `tests/world/run.gd` и [осмотр](docs/rendering.md) |
 | Ближние дома, часы и оранжереи | `game/world/nearby_houses.gd`, `game/world/nearby_windows.gdshader` | `tests/world/run.gd` и [осмотр](docs/rendering.md) |
-| Снегопад и покров | `game/world/world.gd`, `snowfall.gdshader`, `distance_haze.gdshader` | `tests/world/run.gd` и [осмотр](docs/rendering.md) |
+| Снегопад и покров | `game/world/world.gd`, `snowfall.gdshader`, `snow_bed.gdshader`, `snow_caps.gdshader`, `distance_haze.gdshader` | `tests/world/run.gd` и [осмотр](docs/rendering.md) |
 | Сутки, туман, транспорт | [Рендеринг](docs/rendering.md), `game/world/street_traffic.gd` | `tests/world/run.gd` и `tests/player/run.gd` |
 | Движение, тротуары и тени | `game/world/street_traffic.gd`, `game/world/sidewalks.gd` | `tests/world/run.gd` |
 | Водонапорные башни | [Модели](docs/assets.md), `tools/baku/water_tower.js` | Импорт и осмотр крыш |

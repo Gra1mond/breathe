@@ -21,6 +21,10 @@ func _ready() -> void:
 	_refresh()
 
 
+func _physics_process(_delta: float) -> void:
+	world.track_steps(player.position, player.is_on_floor())
+
+
 func _refresh() -> void:
 	world.set_air(state.air_percent)
 	hands.set_fill(state.slots[state.selected])

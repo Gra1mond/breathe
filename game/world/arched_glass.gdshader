@@ -2,6 +2,7 @@ shader_type spatial;
 #include "res://game/world/room.gdshaderinc"
 
 uniform float night;
+uniform float snow_cover;
 uniform bool occupied;
 varying vec2 room_uv;
 varying flat float seed;
@@ -40,4 +41,8 @@ void fragment() {
 	if (lit > 0.001) {
 		EMISSION = apartment(room_uv,seed,aa,angle,TIME,furnishing) * lit * 1.22;
 	}
+	float edge = 1.0 - snow_cover * (0.105 + 0.035*sin(room_uv.x*8.0 + seed*16.0));
+	float frost = smoothstep(edge-aa, edge+aa, room_uv.y) * residential * snow_cover;
+	ALBEDO = mix(ALBEDO, vec3(0.84,0.93,1.0), frost);
+	EMISSION *= 1.0 - frost;
 }

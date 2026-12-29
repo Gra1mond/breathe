@@ -29,9 +29,9 @@ void fragment() {
 	if (snow_cover > 0.0) {
 		vec3 n = normalize(cross(dFdy(world), dFdx(world)));
 		float slope = smoothstep(0.52, 0.89, n.y);
-		// Treat the tiny raised seams of the playable slab as part of the snow bed.
-		if (abs(world.y) < 0.015 && abs(world.x) < 8.0 && abs(world.z - 0.4) < 5.2) {
-			slope = 1.0;
+		// The playable slab has its own displaced snow mesh.
+		if (world.y > -0.02 && world.y < 0.45 && abs(world.x) < 8.0 && abs(world.z - 0.4) < 5.2) {
+			slope = 0.0;
 		}
 		float roofs = smoothstep(-16.0, -11.0, world.y) * smoothstep(0.9, 1.3, length(p.xyz/p.w));
 		float patch = drift(world.xz);

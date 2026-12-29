@@ -71,6 +71,10 @@ var _snowing := false
 var _storm := 0.0
 var _snow_cover := 0.0
 var _flakes: MultiMeshInstance3D
+var _snow_bed: MeshInstance3D
+var _steps := PackedVector4Array()
+var _last_step := Vector2.INF
+var _foot := 1.0
 var _night := 0.0
 var _twilight := 0.0
 var _roadbed := ShaderMaterial.new()
@@ -199,6 +203,52 @@ func _build_snowfall() -> void:
 	_flakes.material_override = material
 	add_child(_flakes)
 
+	_snow_bed = MeshInstance3D.new()
+	_snow_bed.name = "SnowBed"
+	_snow_bed.position.z = 0.4
+	_snow_bed.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bed := PlaneMesh.new()
+	bed.size = Vector2(16.0, 10.4)
+	bed.subdivide_width = 399
+	bed.subdivide_depth = 259
+	_snow_bed.mesh = bed
+	var powder := ShaderMaterial.new()
+	powder.shader = preload("res://game/world/snow_bed.gdshader")
+	_snow_bed.material_override = powder
+	$Roof.add_child(_snow_bed)
+
+
+func track_steps(at: Vector3, grounded: bool) -> void:
+	if not grounded or _snow_cover < 0.1 or absf(at.x) > 8.0 or absf(at.z - 0.4) > 5.2:
+		_last_step = Vector2.INF
+		return
+	var point := Vector2(at.x, at.z)
+	if not _last_step.is_finite() or point.distance_to(_last_step) > 1.5:
+		_last_step = point
+		return
+	var stride := point - _last_step
+	if stride.length() < 0.55:
+		return
+	_last_step = point
+	_foot = -_foot
+	var boot := point + stride.normalized().orthogonal() * (0.12 * _foot)
+	# Limit the vertex shader work to the most recent trail (steps[48]).
+	if _steps.size() == 48:
+		_steps.remove_at(0)
+	_steps.append(Vector4(boot.x, boot.y, stride.angle(), 1.0))
+	_snow_bed.material_override.set_shader_parameter("step_count", _steps.size())
+	_snow_bed.material_override.set_shader_parameter("steps", _steps)
+
+
+func _fade_steps(delta: float) -> void:
+	for i in range(_steps.size() - 1, -1, -1):
+		_steps[i].w -= delta / 7.0
+		if _steps[i].w <= 0.0 or _snow_cover <= 0.0:
+			_steps.remove_at(i)
+	_snow_bed.material_override.set_shader_parameter("step_count", _steps.size())
+	if not _steps.is_empty():
+		_snow_bed.material_override.set_shader_parameter("steps", _steps)
+
 
 func _sky_arc(progress: float) -> Vector3:
 	var angle := (progress - 0.5) * 2.1
@@ -266,10 +316,13 @@ func _apply_air() -> void:
 	_distance_haze.set_shader_parameter("tint", _sky.sky_horizon_color)
 	_distance_haze.set_shader_parameter("loss", loss)
 	for glass in _glass_paints.values():
+		glass.set_shader_parameter("snow_cover", _snow_cover)
 		glass.set_shader_parameter("night", _night)
 	for cylinder in _rounded_facades.values():
+		cylinder.set_shader_parameter("snow_cover", _snow_cover)
 		cylinder.set_shader_parameter("night", _night)
 	for facade in _facades:
+		facade.set_shader_parameter("snow_cover", _snow_cover)
 		facade.set_shader_parameter("night", _night)
 	_sky.ground_horizon_color = _sky.sky_horizon_color
 	_sky.ground_bottom_color = _sky.sky_horizon_color.darkened(0.08)
@@ -318,6 +371,11 @@ func _process(delta: float) -> void:
 	if _snow_cover != float(_snowing):
 		_snow_cover = move_toward(_snow_cover, float(_snowing), delta / (24.0 if _snowing else 12.0))
 		_distance_haze.set_shader_parameter("snow_cover", _snow_cover)
+		_nearby.set_snow(_snow_cover)
+		_snow_bed.visible = _snow_cover > 0.0
+		_snow_bed.material_override.set_shader_parameter("snow_cover", _snow_cover)
+	if not _steps.is_empty():
+		_fade_steps(delta)
 	_light_tick += delta
 	if _light_tick >= 0.1:
 		set_day_seconds(_seconds + _light_tick)

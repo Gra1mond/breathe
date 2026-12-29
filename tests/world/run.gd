@@ -26,6 +26,8 @@ func _run() -> void:
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
 	await _case("F включает снег, повторное нажатие возвращает ясное небо", _snowfall)
 	await _case("Покров растёт, сохраняется ночью и тает после выключения", _snow_cover)
+	await _case("Следы остаются только при ходьбе и постепенно исчезают", _tracks)
+	await _case("На ближних домах снег появляется на выступах и полностью тает", _sills)
 	await _case("45 машин, безопасные повороты и обгоны, скрытый цикл", _street_traffic)
 	await _case("Остановка у перехода и старт на зелёный", _signals)
 	await _case("Обитаемые окна и дальняя дымка", _windows)
@@ -93,6 +95,11 @@ func _snow_cover() -> bool:
 	_world.call("_process", 5.0)
 	var partial: float = haze.get_shader_parameter("snow_cover")
 	_world.call("set_day_seconds", 900.0)
+	var bed := _world.get_node_or_null("Roof/SnowBed") as MeshInstance3D
+	if bed == null or not bed.visible or not bed.mesh is PlaneMesh or bed.mesh.subdivide_width < 1:
+		return false
+	if bed.material_override.get_shader_parameter("snow_cover") != partial:
+		return false
 	if partial <= 0.0 or partial >= 1.0 or haze.get_shader_parameter("snow_cover") != partial:
 		return false
 	_world.call("_process", 60.0)
@@ -103,7 +110,45 @@ func _snow_cover() -> bool:
 	var melting: float = haze.get_shader_parameter("snow_cover")
 	_world.call("_process", 60.0)
 	_world.call("set_day_seconds", 0.0)
-	return melting > 0.0 and melting < 1.0 and haze.get_shader_parameter("snow_cover") == 0.0
+	return not bed.visible and melting > 0.0 and melting < 1.0 and haze.get_shader_parameter("snow_cover") == 0.0
+
+
+func _tracks() -> bool:
+	if not _world.has_method("track_steps"):
+		return false
+	_weather_key()
+	_world.call("_process", 25.0)
+	var snow := _world.get_node("Roof/SnowBed").material_override as ShaderMaterial
+	_world.call("track_steps", Vector3.ZERO, true)
+	_world.call("track_steps", Vector3.RIGHT, true)
+	_world.call("track_steps", Vector3.RIGHT, true)
+	_world.call("track_steps", Vector3(2, 0.1, 0), false)
+	var count: int = snow.get_shader_parameter("step_count")
+	_world.call("_process", 3.0)
+	var marks: PackedVector4Array = snow.get_shader_parameter("steps").duplicate()
+	_world.call("_process", 6.0)
+	var cleared: bool = snow.get_shader_parameter("step_count") == 0
+	_weather_key()
+	_world.call("_process", 15.0)
+	_world.call("set_day_seconds", 0.0)
+	return count == 1 and marks[0].w > 0.0 and marks[0].w < 1.0 and cleared
+
+
+func _sills() -> bool:
+	var row := _world.get_node("CityBackdrop/NearbyHouses")
+	var caps := row.find_children("SnowCaps", "MultiMeshInstance3D", true, false)
+	if caps.size() != row.get_child_count():
+		return false
+	_weather_key()
+	_world.call("_process", 12.0)
+	var covered := true
+	for cap: MultiMeshInstance3D in caps:
+		covered = covered and cap.visible and cap.multimesh.instance_count > 10 \
+			and cap.material_override.get_shader_parameter("snow_cover") == 0.5
+	_weather_key()
+	_world.call("_process", 15.0)
+	_world.call("set_day_seconds", 0.0)
+	return covered and caps.all(func(cap): return not cap.visible)
 
 
 func _street_traffic() -> bool:
