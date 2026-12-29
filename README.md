@@ -6,7 +6,7 @@
 
 ## Запуск
 
-Откройте `project.godot` в Godot **4.5.1** (обычная версия, без .NET) и нажмите F5. Или выполните из корня проекта:
+Откройте `project.godot` в Godot **4.8** (обычная версия, без .NET) и нажмите F5. Или выполните из корня проекта:
 
 ```sh
 godot --headless --path . --import
@@ -47,7 +47,7 @@ godot --headless --path . --fixed-fps 60 --script res://tests/integration/run.gd
 
 ## Сборка
 
-Установите шаблоны экспорта Godot 4.5.1. Из корня проекта после импорта:
+Установите шаблоны экспорта Godot 4.8. Из корня проекта после импорта:
 
 ```sh
 mkdir -p build/linux build/windows
