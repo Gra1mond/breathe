@@ -93,6 +93,8 @@ var _needle: Node3D
 var _delivery_line: Path3D
 var _gauge_motion: Tween
 var _guards: Array[Sprite3D] = []
+var _guard_outlines: Array[ShaderMaterial] = []
+var _shop_clerk: MeshInstance3D
 var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
 var _walk := preload("res://game/world/sidewalks.gd").new()
@@ -550,7 +552,7 @@ func _build_shop_facade() -> void:
 	var static_tv := ShaderMaterial.new()
 	static_tv.shader = preload("res://game/world/shop_static.gdshader")
 	opening.material = static_tv
-	_add_street_mesh(shop, opening, Vector3(0, 1.055, 0.61))
+	_shop_clerk = _add_street_mesh(shop, opening, Vector3(0, 1.055, 0.61))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
@@ -569,6 +571,37 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 	guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(guard)
 	_guards.append(guard)
+	var outline := ShaderMaterial.new()
+	outline.shader = preload("res://game/world/vendor_outline.gdshader")
+	outline.set_shader_parameter("portrait", texture)
+	_guard_outlines.append(outline)
+
+
+func highlight_vendor(body: Object, camera: Camera3D) -> void:
+	for i in _guards.size():
+		var guard := _guards[i]
+		var outline := _guard_outlines[i]
+		if body == guard.get_parent():
+			var uv := _aim_uv(camera, guard, guard.texture.get_size() * guard.pixel_size)
+			outline.set_shader_parameter("aim", uv)
+			guard.material_overlay = outline
+		elif guard.material_overlay != null:
+			guard.material_overlay = null
+
+	var opening := _shop_clerk.mesh as QuadMesh
+	var aim := Vector2(-1, -1)
+	if body == _shop_clerk.get_parent():
+		aim = _aim_uv(camera, _shop_clerk, opening.size)
+	opening.material.set_shader_parameter("aim", aim)
+
+
+func _aim_uv(camera: Camera3D, surface: Node3D, size: Vector2) -> Vector2:
+	# The collider sits in front of the artwork. Project onto its actual plane.
+	var eye := surface.global_transform.affine_inverse() * camera.global_transform
+	if eye.origin.z <= 0.0 or eye.basis.z.z <= 0.0001:
+		return Vector2(-1, -1)
+	var point := eye.origin - eye.basis.z * (eye.origin.z / eye.basis.z.z)
+	return Vector2(0.5, 0.5) + Vector2(point.x, -point.y) / size
 
 
 func _build_air_board() -> void:
@@ -951,12 +984,13 @@ func _build_street_lamps(street: Node3D, glow: PlaneMesh, half_block := 0.0) -> 
 			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
 
 
-func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> void:
+func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> MeshInstance3D:
 	var model := MeshInstance3D.new()
 	model.mesh = mesh
 	model.position = at
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(model)
+	return model
 
 
 func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:

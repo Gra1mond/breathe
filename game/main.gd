@@ -15,6 +15,7 @@ func _ready() -> void:
 	state.sold.connect(world.dispatch_air)
 	player.collecting_changed.connect(hands.set_collecting)
 	player.focus_changed.connect(_update_hint)
+	player.aimed_at.connect(world.highlight_vendor)
 	world.lighting_changed.connect(hands.set_light)
 	player.bind(state)
 	_refresh()

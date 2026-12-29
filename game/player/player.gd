@@ -2,6 +2,7 @@ extends CharacterBody3D
 
 signal collecting_changed(active: bool)
 signal focus_changed(target: StringName)
+signal aimed_at(body: Object, camera: Camera3D)
 
 const JUMP_SPEED := 3.85
 const WALK_SPEED := 3.5
@@ -83,6 +84,7 @@ func _physics_process(delta: float) -> void:
 		_pending_slot = -1
 	_look_over_rail(delta)
 	_set_focus(_ray_target())
+	aimed_at.emit(_ray.get_collider(), _camera)
 	var sprinting := Input.is_action_pressed(&"sprint")
 	var filling := _interact(delta, sprinting)
 	if filling != _filling:
@@ -97,6 +99,7 @@ func _physics_process(delta: float) -> void:
 
 func _finish() -> void:
 	velocity = Vector3.ZERO
+	aimed_at.emit(null, _camera)
 	_set_focus(&"")
 	_set_mouse_capture(false)
 	set_process_input(false)
