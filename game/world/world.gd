@@ -876,10 +876,14 @@ func _tower_piece(parent: Node3D, at: Vector3, bottom: float, top: float, width:
 
 func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
 	var frontage := _group(parent, "StreetFrontage", Vector3.ZERO)
-	for row: float in [-35.0, -25.0, -11.0, 7.25, 21.2]:
-		for x: float in [-29.0, -20.0, -11.0, 28.0]:
-			if row < -20 and absf(x) >= 20:
-				continue
+	# Only build on vacant lots between the larger houses.
+	var lots := {
+		-11.0: [-29.0, -11.0],
+		7.25: [-29.0, -11.0, 28.0],
+		21.2: [-20.0, -11.0],
+	}
+	for row: float in lots:
+		for x: float in lots[row]:
 			var index := absi(int(x + row)) % _facades.size()
 			_tower_piece(frontage, Vector3(x, 0, row), STREET_Y, -8.0 + (index % 5) * 1.3, 4.0, _facades[index])
 	var avenue := _group(parent, "Avenue", Vector3(14, ROAD_SURFACE + 0.015, 0))

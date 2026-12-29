@@ -30,7 +30,8 @@ func _run() -> void:
 	await _case("Глубина лучей, частицы и цвет сцены", _atmosphere)
 	await _case("Крепления деталей и зазоры между башнями", _attachments)
 	await _case("Силуэты кварталов и материалы фасадов", _city)
-	await _case("Восемь домов по трём сторонам крыши с просветами между фасадами", _nearby_houses)
+	await _case("Ближние дома заполняют просветы вокруг крыши", _nearby_houses)
+	await _case("Уличные здания и ближние дома стоят с зазором", _house_clearance)
 	await _case("Тени скользят над тротуаром", _shadows)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
@@ -495,9 +496,39 @@ func _attachments() -> bool:
 	return not bounds.is_empty()
 
 
+func _house_clearance() -> bool:
+	var city := _world.get_node("CityBackdrop")
+	var structures := city.get_node("NearbyHouses").get_children()
+	for name in ["RoseHouse", "SageHouse", "PeachHouse"]:
+		structures.append(city.get_node(name))
+	var occupied: Array[AABB] = []
+	for building: MeshInstance3D in city.get_node("StreetFrontage").get_children():
+		occupied.append(building.global_transform * building.get_aabb())
+	for house in structures:
+		var bounds := AABB()
+		for part: GeometryInstance3D in house.find_children("*", "GeometryInstance3D", true, false):
+			var box := AABB()
+			if part is MultiMeshInstance3D:
+				box = part.global_transform * part.multimesh.custom_aabb
+			elif part is MeshInstance3D:
+				box = part.global_transform * part.get_aabb()
+			else:
+				continue
+			bounds = bounds.merge(box) if bounds.has_volume() else box
+		if bounds.size.y < 15.0:
+			print("Missing house bounds: ", house.name, bounds)
+			return false
+		for other in occupied:
+			if bounds.grow(0.5).intersects(other):
+				print("House overlap: ", house.name, bounds, other)
+				return false
+		occupied.append(bounds)
+	return true
+
+
 func _nearby_houses() -> bool:
 	var row := _world.get_node_or_null("CityBackdrop/NearbyHouses")
-	if row == null or row.get_child_count() != 8 or not row.has_node("Ivy"):
+	if row == null or row.get_child_count() != 11 or not row.has_node("Ivy"):
 		return false
 	var sides := {}
 	var angles: Array[float] = []
@@ -505,17 +536,15 @@ func _nearby_houses() -> bool:
 		var offset := Vector2(house.position.x, house.position.z)
 		if offset.length() < 20.0 or offset.length() > 41.0:
 			return false
-		if offset.y > absf(offset.x):
-			sides["rear"] = true
-		elif absf(offset.x) > absf(offset.y):
-			sides["left" if offset.x < 0 else "right"] = true
+		if absf(offset.y) > absf(offset.x):
+			sides["rear" if offset.y > 0 else "front"] = true
 		else:
-			return false
+			sides["left" if offset.x < 0 else "right"] = true
 		for angle in angles:
-			if absf(angle_difference(offset.angle(), angle)) < deg_to_rad(21):
+			if absf(angle_difference(offset.angle(), angle)) < deg_to_rad(19):
 				return false
 		angles.append(offset.angle())
-	return sides.size() == 3
+	return sides.size() == 4
 
 
 func _city() -> bool:

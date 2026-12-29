@@ -27,13 +27,16 @@ func populate(street_y: float, bricks, colors: Dictionary) -> void:
 	masonry = bricks
 	prepare()
 	# Leave the avenue and the street behind the roof open.
-	place(0, Vector3(-26, street_y, -2), 79, 1.07)
-	place(4, Vector3(25, street_y, -3.1), -90, 1.0)
+	place(4, Vector3(-11.6, street_y, -30), 0, 0.94, 0.84)
+	place(1, Vector3(-18.7, street_y, -10), 0, 1.13, 0.7)
+	place(0, Vector3(-29.6, street_y, -2.5), 90, 1.07)
+	place(IVY, Vector3(-21.2, street_y, 7), 90, 1.0)
+	place(4, Vector3(25, street_y, -4.1), -90, 1.0)
 	place(IVY, Vector3(20.9, street_y, 7.0), -90, 1.09)
-	place(3, Vector3(-32, street_y, 25), 123, 0.96)
+	place(3, Vector3(-32.3, street_y, 25.2), 90, 0.96)
 	place(1, Vector3(-18, street_y, 34), 155, 1.13)
 	place(2, Vector3(0, street_y, 36), 188, 1.0)
-	place(3, Vector3(18, street_y, 33), -158, 1.06)
+	place(3, Vector3(15, street_y, 34), -180, 1.06)
 	place(1, Vector3(31, street_y, 26), -130, 1.04)
 	for mat in paint.values():
 		if mat is StandardMaterial3D and not mat.emission_enabled:
@@ -110,8 +113,14 @@ func assemble(parent):
 		group.transform_format = MultiMesh.TRANSFORM_3D
 		group.mesh = shapes[pair[0]]
 		group.instance_count = batches[tag].size()
+		var shape: AABB = group.mesh.get_aabb()
+		var bounds := AABB()
 		for j in group.instance_count:
-			group.set_instance_transform(j, batches[tag][j])
+			var pose: Transform3D = batches[tag][j]
+			group.set_instance_transform(j, pose)
+			var piece := pose * shape
+			bounds = bounds.merge(piece) if j > 0 else piece
+		group.custom_aabb = bounds
 		var display = MultiMeshInstance3D.new()
 		display.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		display.multimesh = group
@@ -500,12 +509,12 @@ func roof(style, y, parent):
 				box(-2.66, y+4.88-k*0.36, 0, 1.36+k*0.43, 0.055, 0.065, INK)
 
 
-func place(style: int, at: Vector3, yaw: float, height_scale: float) -> void:
+func place(style: int, at: Vector3, yaw: float, height_scale: float, footprint := 1.0) -> void:
 	var house = Node3D.new()
 	add_child(house)
 	house.position = at
 	house.rotation_degrees.y = yaw
-	house.scale.y = height_scale
+	house.scale = Vector3(footprint, height_scale, footprint)
 	house.name = ["Clock", "Gardens", "Spire", "Mansard", "Reservoir", "Ivy"][style]
 	var cols = WIDTHS[style]
 	var count = FLOORS[style]
