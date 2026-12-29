@@ -98,6 +98,7 @@ var _shop_clerk: MeshInstance3D
 var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
 var _walk := preload("res://game/world/sidewalks.gd").new()
+var _nearby := preload("res://game/world/nearby_houses.gd").new()
 var _street_lights: Array[ShaderMaterial] = []
 
 
@@ -182,6 +183,7 @@ func set_day_seconds(seconds: float) -> void:
 	_light_tick = 0.0
 	_seconds = fposmod(seconds, DAY_LENGTH)
 	_night = smoothstep(540.0, 720.0, _seconds) - smoothstep(1080.0, DAY_LENGTH, _seconds)
+	_nearby.update_time(_seconds / DAY_LENGTH, _night)
 	_twilight = 4.0 * _night * (1.0 - _night)
 	var sun_phase := _seconds / 540.0
 	var moon_phase := (_seconds - 720.0) / 360.0
@@ -699,6 +701,9 @@ func _build_city(crossing_house: Node3D) -> void:
 	for index in STREET_ZS.size():
 		_build_street(streets, index, STREET_ZS[index])
 	_walk.build(streets, ROAD_SURFACE)
+	_nearby.name = "NearbyHouses"
+	backdrop.add_child(_nearby)
+	_nearby.populate(STREET_Y, _masonry, _house_materials)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
 	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,

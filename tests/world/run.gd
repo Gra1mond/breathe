@@ -30,6 +30,7 @@ func _run() -> void:
 	await _case("Глубина лучей, частицы и цвет сцены", _atmosphere)
 	await _case("Крепления деталей и зазоры между башнями", _attachments)
 	await _case("Силуэты кварталов и материалы фасадов", _city)
+	await _case("Пять домов по трём сторонам крыши с просветами между фасадами", _nearby_houses)
 	await _case("Тени скользят над тротуаром", _shadows)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
@@ -492,6 +493,29 @@ func _attachments() -> bool:
 				print("Detached detail: ",style,parts)
 				return false
 	return not bounds.is_empty()
+
+
+func _nearby_houses() -> bool:
+	var row := _world.get_node_or_null("CityBackdrop/NearbyHouses")
+	if row == null or row.get_child_count() != 5:
+		return false
+	var sides := {}
+	var angles: Array[float] = []
+	for house: Node3D in row.get_children():
+		var offset := Vector2(house.position.x, house.position.z)
+		if offset.length() < 20.0 or offset.length() > 41.0:
+			return false
+		if offset.y > absf(offset.x):
+			sides["rear"] = true
+		elif absf(offset.x) > absf(offset.y):
+			sides["left" if offset.x < 0 else "right"] = true
+		else:
+			return false
+		for angle in angles:
+			if absf(angle_difference(offset.angle(), angle)) < deg_to_rad(30):
+				return false
+		angles.append(offset.angle())
+	return sides.size() == 3
 
 
 func _city() -> bool:
