@@ -67,6 +67,10 @@ var _seconds := 0.0
 var _light_tick := 0.0
 var _pipe_material: ShaderMaterial
 var _pulses: Array[Node3D] = []
+var _snowing := false
+var _storm := 0.0
+var _snow_cover := 0.0
+var _flakes: MultiMeshInstance3D
 var _night := 0.0
 var _twilight := 0.0
 var _roadbed := ShaderMaterial.new()
@@ -159,7 +163,14 @@ func _finish_crossing() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if event.pressed and not event.echo and event.physical_keycode in [KEY_N, KEY_T]:
+	if not event.pressed or event.echo:
+		return
+	if event.physical_keycode == KEY_F:
+		_snowing = not _snowing
+		if _flakes == null:
+			_build_snowfall()
+		get_viewport().set_input_as_handled()
+	elif event.physical_keycode in [KEY_N, KEY_T]:
 		# Match progress along the arc, including the unequal twilight intervals.
 		if _seconds < 540.0:
 			set_day_seconds(remap(_seconds, 0.0, 540.0, 720.0, 1080.0))
@@ -170,6 +181,23 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		else:
 			set_day_seconds(remap(_seconds, 1080.0, DAY_LENGTH, 540.0, 720.0))
 		get_viewport().set_input_as_handled()
+
+
+func _build_snowfall() -> void:
+	_flakes = MultiMeshInstance3D.new()
+	_flakes.name = "Snowfall"
+	_flakes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flakes.custom_aabb = AABB(Vector3(-20, -16, -20), Vector3(40, 32, 40))
+	var field := MultiMesh.new()
+	field.transform_format = MultiMesh.TRANSFORM_3D
+	field.mesh = QuadMesh.new()
+	field.instance_count = 44000
+	_flakes.multimesh = field
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://game/world/snowfall.gdshader")
+	material.render_priority = 4
+	_flakes.material_override = material
+	add_child(_flakes)
 
 
 func _sky_arc(progress: float) -> Vector3:
@@ -198,7 +226,7 @@ func set_day_seconds(seconds: float) -> void:
 	_moon.position = _sky_arc(moon_phase)
 	_sun_art.visible = _night < 1.0
 	_moon.visible = _night > 0.0
-	_moon.modulate.a = _night
+	_moon.modulate.a = _night * (1.0 - _storm)
 	_environment.adjustment_contrast = lerpf(1.075, 1.025, _night)
 	_environment.adjustment_saturation = 1.025 - _twilight * 0.09
 	_grade.gradient.set_color(1, Color("2c343e").lerp(Color("2e3948"), _night))
@@ -213,7 +241,7 @@ func set_day_seconds(seconds: float) -> void:
 
 func _apply_sun_energy() -> void:
 	var loss := (100.0 - snappedf(_air, 0.001)) / 90.0
-	_sun.light_energy = lerpf(0.47, 0.20, loss) * lerpf(1.0, 0.19, _night)
+	_sun.light_energy = lerpf(0.47, 0.20, loss) * lerpf(1.0, 0.19, _night) * (1.0 - 0.52 * _storm)
 
 
 func _apply_air() -> void:
@@ -230,8 +258,11 @@ func _apply_air() -> void:
 	_environment.ambient_light_energy *= lerpf(1.0, 0.52, _night)
 	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("121b32"), _night).lerp(Color("584c86"), _twilight)
 	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("394861"), _night).lerp(Color("e8ab85"), _twilight)
+	_sky.sky_top_color = _sky.sky_top_color.lerp(Color("98a9c1").lerp(Color("253452"), _night), _storm)
+	_sky.sky_horizon_color = _sky.sky_horizon_color.lerp(Color("b8cbdc").lerp(Color("495d78"), _night), _storm)
 	for lamp in _warm_lights:
 		lamp.light_energy = _night * 1.45
+	_distance_haze.set_shader_parameter("snow_tint", Color("ecf6ff").lerp(Color("879ec4"), _night).darkened(loss * 0.28))
 	_distance_haze.set_shader_parameter("tint", _sky.sky_horizon_color)
 	_distance_haze.set_shader_parameter("loss", loss)
 	for glass in _glass_paints.values():
@@ -246,16 +277,17 @@ func _apply_air() -> void:
 	_roadbed.set_shader_parameter("fog_color", _sky.sky_horizon_color)
 	_roadbed.set_shader_parameter("night", _night)
 	_environment.fog_light_color = _sky.sky_horizon_color
-	_environment.fog_density = lerpf(0.0048, 0.015, loss)
+	_environment.fog_density = lerpf(0.0048, 0.015, loss) + 0.007 * _storm
 	_walk.set_lighting(_night, loss, _sky.sky_horizon_color)
 	for lights in _street_lights:
 		lights.set_shader_parameter(&"dimming", loss)
 		lights.set_shader_parameter("night", _night)
 	_sun_art.modulate = Color(0.87, 0.85, 0.80, 0.74).lerp(Color(0.83, 0.88, 1.0, 0.32), loss)
-	_sun_art.modulate.a *= 1.0 - _night
+	_sun_art.modulate.a *= (1.0 - _night) * (1.0 - _storm)
 	$SkyIllustrations/StackBank.modulate = Color.WHITE.lerp(Color("445373"), _night)
 	var cloud_tint := Color(0.99, 0.99, 1.0, 0.98).lerp(Color(0.69, 0.74, 0.81, 0.71), loss)
 	cloud_tint = cloud_tint.lerp(Color(0.29, 0.35, 0.46, 0.48), _night).lerp(Color("ffc295"), _twilight * 0.7)
+	cloud_tint = cloud_tint.lerp(Color("b5c5d9").lerp(Color("506080"), _night), _storm)
 	for layer in _cloud_layers:
 		for cloud: Sprite3D in layer.get_children():
 			cloud.modulate = cloud_tint * (0.90 if layer == _cloud_layers[1] else 1.0)
@@ -275,6 +307,17 @@ func _apply_air() -> void:
 func _process(delta: float) -> void:
 	if not _pulses.is_empty():
 		_update_pressure()
+	if _storm != float(_snowing):
+		_storm = move_toward(_storm, float(_snowing), delta / 1.5)
+		for layer in _cloud_layers:
+			for cloud: Sprite3D in layer.get_children():
+				cloud.scale.x = 1.0 + 1.25 * _storm
+				cloud.scale.y = cloud.get_meta(&"clear_height") * (1.0 + 0.85 * _storm)
+		_flakes.visible = _storm > 0.0
+		_flakes.material_override.set_shader_parameter("strength", _storm)
+	if _snow_cover != float(_snowing):
+		_snow_cover = move_toward(_snow_cover, float(_snowing), delta / (24.0 if _snowing else 12.0))
+		_distance_haze.set_shader_parameter("snow_cover", _snow_cover)
 	_light_tick += delta
 	if _light_tick >= 0.1:
 		set_day_seconds(_seconds + _light_tick)
@@ -721,6 +764,7 @@ func _build_distance_haze(parent: Node3D) -> void:
 	veil.extra_cull_margin = 256.0
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_distance_haze.shader = preload("res://game/world/distance_haze.gdshader")
+	_distance_haze.set_shader_parameter("snow_cover", _snow_cover)
 	_distance_haze.render_priority = -12
 	veil.material_override = _distance_haze
 	parent.add_child(veil)
@@ -1124,6 +1168,9 @@ func _build_sky_art() -> void:
 		bank.scale.y = 1.13 + 0.22*sin(i)
 	var cap := _sky_sprite(sky_art, "StackBank", CLOUD_PUFF, Vector3(6,27,-2), 21.0)
 	cap.render_priority = 3
+	for layer in _cloud_layers:
+		for cloud: Sprite3D in layer.get_children():
+			cloud.set_meta(&"clear_height", cloud.scale.y)
 
 
 func _sky_sprite(parent: Node3D, title: String, art: Texture2D, at: Vector3, width: float) -> Sprite3D:

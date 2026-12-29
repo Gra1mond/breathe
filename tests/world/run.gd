@@ -24,6 +24,8 @@ func _run() -> void:
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
+	await _case("F включает снег, повторное нажатие возвращает ясное небо", _snowfall)
+	await _case("Покров растёт, сохраняется ночью и тает после выключения", _snow_cover)
 	await _case("45 машин, безопасные повороты и обгоны, скрытый цикл", _street_traffic)
 	await _case("Остановка у перехода и старт на зелёный", _signals)
 	await _case("Обитаемые окна и дальняя дымка", _windows)
@@ -52,6 +54,56 @@ func _case(description: String, test: Callable) -> void:
 		print("PASS: ", description)
 	else:
 		_fail(description)
+
+
+func _weather_key(echo := false) -> void:
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F
+	key.pressed = true
+	key.echo = echo
+	Input.parse_input_event(key)
+	Input.flush_buffered_events()
+	var release := InputEventKey.new()
+	release.physical_keycode = KEY_F
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+
+
+func _snowfall() -> bool:
+	_world.call("set_day_seconds", 0.0)
+	var sun := _world.get_node("Sun") as DirectionalLight3D
+	var clear := sun.light_energy
+	_weather_key()
+	_weather_key(true)
+	_world.call("_process", 2.0)
+	var flakes := _world.get_node_or_null("Snowfall") as MultiMeshInstance3D
+	if flakes == null or not flakes.visible or sun.light_energy >= clear:
+		return false
+	_weather_key()
+	_world.call("_process", 2.0)
+	_world.call("_process", 30.0)
+	return not flakes.visible and is_equal_approx(sun.light_energy, clear)
+
+
+func _snow_cover() -> bool:
+	var haze := _world.get_node("CityBackdrop/DistanceHaze").material_override as ShaderMaterial
+	if haze.get_shader_parameter("snow_cover") != 0.0:
+		return false
+	_weather_key()
+	_world.call("_process", 5.0)
+	var partial: float = haze.get_shader_parameter("snow_cover")
+	_world.call("set_day_seconds", 900.0)
+	if partial <= 0.0 or partial >= 1.0 or haze.get_shader_parameter("snow_cover") != partial:
+		return false
+	_world.call("_process", 60.0)
+	if haze.get_shader_parameter("snow_cover") != 1.0:
+		return false
+	_weather_key()
+	_world.call("_process", 2.0)
+	var melting: float = haze.get_shader_parameter("snow_cover")
+	_world.call("_process", 60.0)
+	_world.call("set_day_seconds", 0.0)
+	return melting > 0.0 and melting < 1.0 and haze.get_shader_parameter("snow_cover") == 0.0
 
 
 func _street_traffic() -> bool:
