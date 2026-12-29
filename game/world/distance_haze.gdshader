@@ -27,8 +27,11 @@ void fragment() {
 	ALBEDO = tint;
 	ALPHA = depth > 0.000001 ? fog * (0.66 + level*0.23) : 0.0;
 	if (snow_cover > 0.0) {
+		// Adjacent pixels across a silhouette don't belong to the same roof.
+		float jump = fwidth(depth) / max(depth, 0.000001);
+		float continuous = 1.0 - smoothstep(5.0, 12.0, jump * VIEWPORT_SIZE.y);
 		vec3 n = normalize(cross(dFdy(world), dFdx(world)));
-		float slope = smoothstep(0.52, 0.89, n.y);
+		float slope = smoothstep(0.52, 0.89, n.y) * continuous;
 		// The playable slab has its own displaced snow mesh.
 		if (world.y > -0.02 && world.y < 0.45 && abs(world.x) < 8.0 && abs(world.z - 0.4) < 5.2) {
 			slope = 0.0;

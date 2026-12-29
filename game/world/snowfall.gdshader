@@ -21,14 +21,19 @@ void vertex() {
 	opacity = strength * smoothstep(0.65, 1.8, d) * (1.0 - smoothstep(9.5, 12.0, d));
 	float size = mix(0.052, 0.136, seed.w * seed.w);
 	vec4 view = VIEW_MATRIX * vec4(pos, 1.0);
-	view.xy += VERTEX.xy * size * vec2(1.0, 0.82 + 0.28 * cos(phase));
+	// Keep distant flakes wider than a pixel and fade them instead of flashing.
+	float pixel = 2.0 * abs(view.z) / (VIEWPORT_SIZE.y * PROJECTION_MATRIX[1][1]);
+	float diameter = max(size, 4.5 * pixel);
+	opacity *= size / diameter;
+	view.xy += VERTEX.xy * diameter * vec2(1.0, 0.82 + 0.28 * cos(phase));
 	POSITION = PROJECTION_MATRIX * view;
 }
 
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
 	float r = length(p);
-	float edge = 0.70 + 0.13 * cos(6.0 * atan(p.y, p.x + 0.0001) + phase);
+	float detail = 1.0 - smoothstep(0.10, 0.29, fwidth(p.x));
+	float edge = 0.70 + detail * 0.13 * cos(6.0 * atan(p.y, p.x + 0.0001) + phase);
 	ALBEDO = vec3(0.93, 0.97, 1.0);
-	ALPHA = opacity * (1.0 - smoothstep(edge - 0.4, edge + 0.15, r));
+	ALPHA = opacity * (1.0 - smoothstep(edge - 0.52, edge + 0.22, r));
 }

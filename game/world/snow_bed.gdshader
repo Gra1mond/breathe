@@ -6,7 +6,6 @@ uniform vec4 steps[48];
 varying float imprint;
 varying vec2 sole_uv;
 varying float height;
-varying vec2 ground;
 
 float mound(vec2 p) {
 	return 1.0 - smoothstep(0.0, 1.0, dot(p, p));
@@ -14,7 +13,6 @@ float mound(vec2 p) {
 
 void vertex() {
 	vec2 p = VERTEX.xz;
-	ground = p;
 	vec2 edge = vec2(8.0, 5.2) - abs(p);
 	float rim = min(edge.x, edge.y);
 	float bank = 1.0 - smoothstep(0.0, 1.25, rim + 0.16 * sin(p.x*3.0 + p.y*2.0));
@@ -51,13 +49,11 @@ void vertex() {
 void fragment() {
 	vec3 n = normalize(cross(dFdy(VERTEX), dFdx(VERTEX)));
 	NORMAL = normalize(mix(NORMAL, faceforward(n, -VIEW, n), 0.58));
-	float fine = fract(sin(dot(floor(ground * 170.0), vec2(13.13, 37.17))) * 17337.2);
-	float grain = (fine - 0.5) * 0.045 * (1.0-smoothstep(0.005,0.015,length(fwidth(ground))));
 	vec3 powder = mix(vec3(0.69,0.79,0.88), vec3(0.91,0.94,0.96), smoothstep(0.035,0.19,height));
 	float groove = sole_uv.x + 0.45 * abs(sole_uv.y);
 	float tread = smoothstep(0.15, 0.85, cos(groove * 146.0)) * (1.0 - smoothstep(0.006,0.022,fwidth(groove)));
 	vec3 pressed_snow = vec3(0.33,0.48,0.63) + 0.095*tread;
-	ALBEDO = mix(powder, pressed_snow, smoothstep(0.0, 0.96, imprint) * 0.76) + grain;
+	ALBEDO = mix(powder, pressed_snow, smoothstep(0.0, 0.96, imprint) * 0.76);
 	ROUGHNESS = 0.92;
 	SPECULAR = 0.18;
 }
