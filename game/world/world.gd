@@ -37,9 +37,7 @@ const ROAD_SURFACE := STREET_Y + 0.03
 const ROAD_HALF_WIDTH := 2.7
 const PORTAL_HALF_WIDTH := 3.2
 const PORTAL_CEILING := ROAD_SURFACE + 3.4
-const CITY_WALL_X := 34.0
-const WALL_THICKNESS := 1.2
-const WALL_TOP := -9.0
+const TUNNEL_START := 34.6
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
@@ -686,9 +684,8 @@ func _build_city(crossing_house: Node3D) -> void:
 	_mist.shader = preload("res://game/world/mist.gdshader")
 	_mist.render_priority = 2
 	mist.material = _mist
-	_add_street_mesh(backdrop, mist, Vector3(0, -11.5, 0))
+	_add_street_mesh(backdrop, mist, Vector3(0, -7.5, 0))
 	_build_distance_haze(backdrop)
-	_build_perimeter(backdrop)
 	_build_skyline(backdrop)
 	var streets := _group(backdrop, "Streets", Vector3.ZERO)
 	var lamp_glow := PlaneMesh.new()
@@ -906,52 +903,15 @@ func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
 		start = z + ROAD_HALF_WIDTH
 
 
-func _build_perimeter(parent: Node3D) -> void:
-	const NORTH_Z := -49.0
-	const SOUTH_Z := 23.0
-	const CAP_WIDTH := 1.48
-	const BAND_WIDTH := 1.28
-	const BODY := Color("8495a1")
-	const CAP := Color("a3b0b5")
-	const BAND := Color("758895")
-	var perimeter := _group(parent, "Perimeter", Vector3.ZERO)
-	var wall_y := (STREET_Y + WALL_TOP) * 0.5
-	var wall_height := WALL_TOP - STREET_Y
-	var horizontal_span := 2.0 * CITY_WALL_X
-	var center_z := (NORTH_Z + SOUTH_Z) * 0.5
-	var vertical_span := SOUTH_Z - NORTH_Z
-	for side in [-1, 1]:
-		var end := _group(perimeter, "North" if side < 0 else "South", Vector3(0, 0, NORTH_Z if side < 0 else SOUTH_Z))
-		_backdrop_box(end, Vector3(0, wall_y, 0), Vector3(horizontal_span + WALL_THICKNESS, wall_height, WALL_THICKNESS), BODY)
-		_backdrop_box(end, Vector3(0, WALL_TOP + 0.19, 0), Vector3(horizontal_span + CAP_WIDTH, 0.38, CAP_WIDTH), CAP)
-		_backdrop_box(end, Vector3(0, WALL_TOP - 0.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
-		var flank := _group(perimeter, "West" if side < 0 else "East", Vector3(side * CITY_WALL_X, 0, 0))
-		# Butt the side walls against the end walls, leaving each street open below its lintel.
-		var segment_start := NORTH_Z + WALL_THICKNESS * 0.5
-		var inner_south := SOUTH_Z - WALL_THICKNESS * 0.5
-		for street_z: float in STREET_ZS:
-			var opening_north := street_z - PORTAL_HALF_WIDTH
-			_backdrop_box(flank, Vector3(0, wall_y, (segment_start + opening_north) * 0.5),
-				Vector3(WALL_THICKNESS, wall_height, opening_north - segment_start), BODY)
-			_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, street_z),
-				Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
-			segment_start = street_z + PORTAL_HALF_WIDTH
-		_backdrop_box(flank, Vector3(0, wall_y, (segment_start + inner_south) * 0.5),
-			Vector3(WALL_THICKNESS, wall_height, inner_south - segment_start), BODY)
-		_backdrop_box(flank, Vector3(0, WALL_TOP + 0.19, center_z), Vector3(CAP_WIDTH, 0.38, vertical_span - CAP_WIDTH), CAP)
-		_backdrop_box(flank, Vector3(0, WALL_TOP - 0.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
-
-
 func _build_street(parent: Node3D, street_index: int, street_z: float) -> void:
 	const TUNNEL_EDGE := 0.38
 	const TUNNEL_COLOR := Color("596773")
 	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
-	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
-	var length := STREET_HALF_LENGTH - portal_edge
+	var length := STREET_HALF_LENGTH - TUNNEL_START
 	var clearance := PORTAL_CEILING - STREET_Y
 	for side in [-1, 1]:
 		var tunnel := _group(street, "WestTunnel" if side < 0 else "EastTunnel",
-			Vector3(side * (STREET_HALF_LENGTH + portal_edge) * 0.5, STREET_Y, 0))
+			Vector3(side * (STREET_HALF_LENGTH + TUNNEL_START) * 0.5, STREET_Y, 0))
 		for edge in [-1, 1]:
 			_backdrop_box(tunnel, Vector3(0, clearance * 0.5, edge * (PORTAL_HALF_WIDTH + TUNNEL_EDGE * 0.5)),
 				Vector3(length, clearance, TUNNEL_EDGE), TUNNEL_COLOR)

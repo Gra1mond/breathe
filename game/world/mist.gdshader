@@ -21,7 +21,11 @@ void fragment() {
 	// Fade in below the roofline without drawing a hard sheet across walls.
 	float depth = texture(depth_map, SCREEN_UV).r;
 	vec4 hit = INV_PROJECTION_MATRIX * vec4(SCREEN_UV*2.0-1.0, mix(CLIP_SPACE_FAR,1.0,depth), 1.0);
-	float surface_y = (INV_VIEW_MATRIX * vec4(hit.xyz / max(hit.w, 0.00001), 1.0)).y;
-	float thickness = 1.0 - smoothstep(-21.0, -11.5, surface_y);
-	ALPHA = thickness * (0.17 + 0.45 * density * density + 0.21 * smoothstep(13.0, 31.0, length(VERTEX)));
+	vec3 world = (INV_VIEW_MATRIX * vec4(hit.xyz / max(hit.w, 0.00001), 1.0)).xyz;
+	// Thicken the bank beyond the lit streets while leaving nearby traffic visible.
+	float bank = max(abs(world.x) - 26.0, max(world.z - 17.0, -world.z - 43.0));
+	float outer = smoothstep(0.0, 8.0, bank + (density - 0.5) * 3.0);
+	float thickness = 1.0 - smoothstep(-20.0, -7.5, world.y - outer * (density - 0.5) * 5.0);
+	float local = 0.17 + 0.45 * density * density + 0.21 * smoothstep(13.0, 31.0, length(VERTEX));
+	ALPHA = thickness * mix(local, 1.0, outer);
 }

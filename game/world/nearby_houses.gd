@@ -27,9 +27,11 @@ func populate(street_y: float, bricks, colors: Dictionary) -> void:
 	# Leave the avenue and the street behind the roof open.
 	place(0, Vector3(-26, street_y, -2), 79, 1.07)
 	place(4, Vector3(25, street_y, -2), -80, 1.0)
-	place(1, Vector3(-22, street_y, 30), 155, 1.13)
+	place(3, Vector3(-32, street_y, 25), 123, 0.96)
+	place(1, Vector3(-18, street_y, 34), 155, 1.13)
 	place(2, Vector3(0, street_y, 36), 188, 1.0)
-	place(3, Vector3(22, street_y, 31), -158, 1.06)
+	place(3, Vector3(18, street_y, 33), -158, 1.06)
+	place(1, Vector3(31, street_y, 26), -130, 1.04)
 	for mat in paint.values():
 		if mat is StandardMaterial3D and not mat.emission_enabled:
 			colors[mat] = mat.albedo_color

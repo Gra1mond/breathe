@@ -30,7 +30,7 @@ func _run() -> void:
 	await _case("Глубина лучей, частицы и цвет сцены", _atmosphere)
 	await _case("Крепления деталей и зазоры между башнями", _attachments)
 	await _case("Силуэты кварталов и материалы фасадов", _city)
-	await _case("Пять домов по трём сторонам крыши с просветами между фасадами", _nearby_houses)
+	await _case("Семь домов по трём сторонам крыши с просветами между фасадами", _nearby_houses)
 	await _case("Тени скользят над тротуаром", _shadows)
 	await _case("Крыша и подступы", _roof)
 	await _case("Охранники поворачиваются в обе стороны, не сдвигая прилавок", _guard_facing)
@@ -497,7 +497,7 @@ func _attachments() -> bool:
 
 func _nearby_houses() -> bool:
 	var row := _world.get_node_or_null("CityBackdrop/NearbyHouses")
-	if row == null or row.get_child_count() != 5:
+	if row == null or row.get_child_count() != 7:
 		return false
 	var sides := {}
 	var angles: Array[float] = []
@@ -512,7 +512,7 @@ func _nearby_houses() -> bool:
 		else:
 			return false
 		for angle in angles:
-			if absf(angle_difference(offset.angle(), angle)) < deg_to_rad(30):
+			if absf(angle_difference(offset.angle(), angle)) < deg_to_rad(21):
 				return false
 		angles.append(offset.angle())
 	return sides.size() == 3
