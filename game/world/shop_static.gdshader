@@ -36,16 +36,15 @@ void fragment() {
 	vec2 pixel = floor(p * vec2(295.0,210.0));
 	float grain = snow(pixel + vec2(frame, -frame));
 	// Metres above the mat. Keep the pose still underneath the interference.
-	float d = silhouette(p + 0.5);
+	float d = silhouette(UV);
 	float figure = 1.0 - smoothstep(-0.018,0.022,d);
 	float scan = 0.82 + 0.18 * sin(UV.y * 445.0);
 	float interference = grain * grain * scan * (0.36 + 0.28 * tear);
 	ALBEDO = vec3(0.027,0.04,0.065) + vec3(0.67,0.85,0.93) * interference;
 	ALPHA = figure * (1.0-loss*0.38) * (0.96 - tear * 0.2);
 	if (silhouette(aim) <= 0.0) {
-		float edge = silhouette(UV);
-		float pixel_size = max(length(vec2(dFdx(edge), dFdy(edge))), 0.00001);
-		float line_alpha = 1.0 - smoothstep(0.75, 1.75, abs(edge / pixel_size - 1.0));
+		float pixel_size = max(length(vec2(dFdx(d), dFdy(d))), 0.00001);
+		float line_alpha = 1.0 - smoothstep(0.75, 1.75, abs(d / pixel_size - 1.0));
 		ALBEDO = mix(ALBEDO, vec3(0.573, 0.965, 0.898), line_alpha);
 		ALPHA = max(ALPHA, line_alpha);
 	}

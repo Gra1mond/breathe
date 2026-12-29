@@ -531,6 +531,7 @@ func _build_shop() -> void:
 	_neon(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.485), 2.64, Color("20ffd2"))
 	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
 	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
+	_shape(back, Vector3(0, 1.29, -0.07), Vector3(3.0, 1.83, 0.095))
 	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
 	_add_guard(shop, 0.69, 0.08, GUARD_PEACH, 2.32)
 
@@ -558,7 +559,7 @@ func _build_shop_facade() -> void:
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
 	var body := _body(shop, "Vendor", Vector3(x, 0, -0.3), "sell")
 	_shape(body, Vector3(0, 1.43 + lift, 0), Vector3(1.19, 0.7, 0.54))
-	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.52, 0.56, 0.48))
+	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.72, 0.60, 0.48))
 	var guard := Sprite3D.new()
 	guard.name = "Illustration"
 	guard.texture = texture
