@@ -15,6 +15,7 @@ func _ready() -> void:
 	state.sold.connect(world.dispatch_air)
 	player.collecting_changed.connect(hands.set_collecting)
 	player.focus_changed.connect(_update_hint)
+	player.aimed_at.connect(world.highlight_vendor)
 	world.lighting_changed.connect(hands.set_light)
 	player.bind(state)
 	_refresh()
@@ -54,7 +55,7 @@ func _update_hint(target: StringName) -> void:
 			if fill < 0.0:
 				hint = "1   Выбрать пакет"
 			elif fill >= 1.0:
-				hint = "Пакет полон · Подойдите к киоску «Приём воздуха»"
+				hint = "Пакет полон · Наведите прицел на продавца в костюме у ларька"
 			elif fill == 0.0:
 				hint = "Удерживайте E, чтобы собрать воздух"
 			else:

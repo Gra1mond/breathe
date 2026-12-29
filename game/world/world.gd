@@ -37,9 +37,7 @@ const ROAD_SURFACE := STREET_Y + 0.03
 const ROAD_HALF_WIDTH := 2.7
 const PORTAL_HALF_WIDTH := 3.2
 const PORTAL_CEILING := ROAD_SURFACE + 3.4
-const CITY_WALL_X := 34.0
-const WALL_THICKNESS := 1.2
-const WALL_TOP := -9.0
+const TUNNEL_START := 34.6
 const HOUSE_BASE_DEPTH := 17.81
 const SUN_DIRECTION := Vector3(0.60, 0.44, -1.0)
 const HOUSE_FINISH := [&"Apricot stucco", &"Peach stonework", &"Baked clay stucco shadow", &"Warm amber rooftop"]
@@ -93,9 +91,12 @@ var _needle: Node3D
 var _delivery_line: Path3D
 var _gauge_motion: Tween
 var _guards: Array[Sprite3D] = []
+var _guard_outlines: Array[ShaderMaterial] = []
+var _shop_clerk: MeshInstance3D
 var _vent_wisp: ShaderMaterial
 var _house_materials: Dictionary[StandardMaterial3D, Color] = {}
 var _walk := preload("res://game/world/sidewalks.gd").new()
+var _nearby := preload("res://game/world/nearby_houses.gd").new()
 var _street_lights: Array[ShaderMaterial] = []
 
 
@@ -180,6 +181,7 @@ func set_day_seconds(seconds: float) -> void:
 	_light_tick = 0.0
 	_seconds = fposmod(seconds, DAY_LENGTH)
 	_night = smoothstep(540.0, 720.0, _seconds) - smoothstep(1080.0, DAY_LENGTH, _seconds)
+	_nearby.update_time(_seconds / DAY_LENGTH, _night)
 	_twilight = 4.0 * _night * (1.0 - _night)
 	var sun_phase := _seconds / 540.0
 	var moon_phase := (_seconds - 720.0) / 360.0
@@ -521,7 +523,7 @@ func _carton(parent: Node3D, at: Vector3, size: float, label: Color) -> void:
 
 func _build_shop() -> void:
 	var shop := _group(self, "AirKiosk", Vector3(-2.65, 0, -2.75))
-	var counter := _body(shop, "Counter", Vector3.ZERO, "sell")
+	var counter := _body(shop, "Counter", Vector3.ZERO)
 	_shape(counter, Vector3(0, 0.6, 0.05), Vector3(3.28, 1.2, 0.82))
 	var model := KIOSK.instantiate() as Node3D
 	shop.add_child(model)
@@ -529,6 +531,7 @@ func _build_shop() -> void:
 	_neon(counter, "ПРИЁМ ВОЗДУХА", Vector3(0, 0.62, 0.485), 2.64, Color("20ffd2"))
 	var back := _body(shop, "KioskBack", Vector3(0, 0.47, -0.91))
 	_shape(back, Vector3.ZERO, Vector3(3.15, 0.94, 0.14))
+	_shape(back, Vector3(0, 1.29, -0.07), Vector3(3.0, 1.83, 0.095))
 	_add_guard(shop, -0.69, 0.0, GUARD_BRONZE, 2.26)
 	_add_guard(shop, 0.69, 0.08, GUARD_PEACH, 2.32)
 
@@ -550,13 +553,13 @@ func _build_shop_facade() -> void:
 	var static_tv := ShaderMaterial.new()
 	static_tv.shader = preload("res://game/world/shop_static.gdshader")
 	opening.material = static_tv
-	_add_street_mesh(shop, opening, Vector3(0, 1.055, 0.61))
+	_shop_clerk = _add_street_mesh(shop, opening, Vector3(0, 1.055, 0.61))
 
 
 func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height: float) -> void:
 	var body := _body(shop, "Vendor", Vector3(x, 0, -0.3), "sell")
 	_shape(body, Vector3(0, 1.43 + lift, 0), Vector3(1.19, 0.7, 0.54))
-	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.52, 0.56, 0.48))
+	_shape(body, Vector3(0, 1.94 + lift, 0.12), Vector3(0.72, 0.60, 0.48))
 	var guard := Sprite3D.new()
 	guard.name = "Illustration"
 	guard.texture = texture
@@ -568,7 +571,46 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 	guard.alpha_scissor_threshold = 0.42
 	guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(guard)
+	var mask := BitMap.new()
+	mask.create_from_image_alpha(texture.get_image(), guard.alpha_scissor_threshold)
+	body.set_meta(&"aim_test", _hits_guard.bind(guard, mask))
 	_guards.append(guard)
+	var outline := ShaderMaterial.new()
+	outline.shader = preload("res://game/world/vendor_outline.gdshader")
+	outline.set_shader_parameter("portrait", texture)
+	_guard_outlines.append(outline)
+
+
+func _hits_guard(origin: Vector3, direction: Vector3, guard: Sprite3D, mask: BitMap) -> bool:
+	var size := guard.texture.get_size()
+	var uv := _aim_uv(origin, direction, guard, size * guard.pixel_size)
+	return Rect2(Vector2.ZERO, Vector2.ONE).has_point(uv) and mask.get_bitv(Vector2i(uv * size))
+
+
+func highlight_vendor(body: Object, camera: Camera3D) -> void:
+	for i in _guards.size():
+		var guard := _guards[i]
+		var outline := _guard_outlines[i]
+		if body == guard.get_parent():
+			guard.material_overlay = outline
+		elif guard.material_overlay != null:
+			guard.material_overlay = null
+
+	var opening := _shop_clerk.mesh as QuadMesh
+	var aim := Vector2(-1, -1)
+	if body == _shop_clerk.get_parent():
+		aim = _aim_uv(camera.global_position, -camera.global_basis.z, _shop_clerk, opening.size)
+	opening.material.set_shader_parameter("aim", aim)
+
+
+func _aim_uv(origin: Vector3, direction: Vector3, surface: Node3D, size: Vector2) -> Vector2:
+	# The collider sits in front of the artwork. Project onto its actual plane.
+	var eye := surface.to_local(origin)
+	var ray := surface.global_basis.inverse() * direction
+	if eye.z <= 0.0 or ray.z >= -0.0001:
+		return Vector2(-1, -1)
+	var point := eye - ray * (eye.z / ray.z)
+	return Vector2(0.5, 0.5) + Vector2(point.x, -point.y) / size
 
 
 func _build_air_board() -> void:
@@ -643,9 +685,8 @@ func _build_city(crossing_house: Node3D) -> void:
 	_mist.shader = preload("res://game/world/mist.gdshader")
 	_mist.render_priority = 2
 	mist.material = _mist
-	_add_street_mesh(backdrop, mist, Vector3(0, -11.5, 0))
+	_add_street_mesh(backdrop, mist, Vector3(0, -7.5, 0))
 	_build_distance_haze(backdrop)
-	_build_perimeter(backdrop)
 	_build_skyline(backdrop)
 	var streets := _group(backdrop, "Streets", Vector3.ZERO)
 	var lamp_glow := PlaneMesh.new()
@@ -658,6 +699,9 @@ func _build_city(crossing_house: Node3D) -> void:
 	for index in STREET_ZS.size():
 		_build_street(streets, index, STREET_ZS[index])
 	_walk.build(streets, ROAD_SURFACE)
+	_nearby.name = "NearbyHouses"
+	backdrop.add_child(_nearby)
+	_nearby.populate(STREET_Y, _masonry, _house_materials)
 	var shared: Dictionary[StandardMaterial3D, StandardMaterial3D] = {}
 	_paint_house(crossing_house, [], shared)
 	_backdrop_house(backdrop, "RoseHouse", Vector3(-23.0, 2.0, -27.5), Vector2(1.41, 1.16), -0.20,
@@ -833,10 +877,14 @@ func _tower_piece(parent: Node3D, at: Vector3, bottom: float, top: float, width:
 
 func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
 	var frontage := _group(parent, "StreetFrontage", Vector3.ZERO)
-	for row: float in [-35.0, -25.0, -11.0, 7.25, 21.2]:
-		for x: float in [-29.0, -20.0, -11.0, 28.0]:
-			if row < -20 and absf(x) >= 20:
-				continue
+	# Only build on vacant lots between the larger houses.
+	var lots := {
+		-11.0: [-29.0, -11.0],
+		7.25: [-29.0, -11.0, 28.0],
+		21.2: [-20.0, -11.0],
+	}
+	for row: float in lots:
+		for x: float in lots[row]:
 			var index := absi(int(x + row)) % _facades.size()
 			_tower_piece(frontage, Vector3(x, 0, row), STREET_Y, -8.0 + (index % 5) * 1.3, 4.0, _facades[index])
 	var avenue := _group(parent, "Avenue", Vector3(14, ROAD_SURFACE + 0.015, 0))
@@ -860,52 +908,15 @@ func _build_street_frontage(parent: Node3D, glow: PlaneMesh) -> void:
 		start = z + ROAD_HALF_WIDTH
 
 
-func _build_perimeter(parent: Node3D) -> void:
-	const NORTH_Z := -49.0
-	const SOUTH_Z := 23.0
-	const CAP_WIDTH := 1.48
-	const BAND_WIDTH := 1.28
-	const BODY := Color("8495a1")
-	const CAP := Color("a3b0b5")
-	const BAND := Color("758895")
-	var perimeter := _group(parent, "Perimeter", Vector3.ZERO)
-	var wall_y := (STREET_Y + WALL_TOP) * 0.5
-	var wall_height := WALL_TOP - STREET_Y
-	var horizontal_span := 2.0 * CITY_WALL_X
-	var center_z := (NORTH_Z + SOUTH_Z) * 0.5
-	var vertical_span := SOUTH_Z - NORTH_Z
-	for side in [-1, 1]:
-		var end := _group(perimeter, "North" if side < 0 else "South", Vector3(0, 0, NORTH_Z if side < 0 else SOUTH_Z))
-		_backdrop_box(end, Vector3(0, wall_y, 0), Vector3(horizontal_span + WALL_THICKNESS, wall_height, WALL_THICKNESS), BODY)
-		_backdrop_box(end, Vector3(0, WALL_TOP + 0.19, 0), Vector3(horizontal_span + CAP_WIDTH, 0.38, CAP_WIDTH), CAP)
-		_backdrop_box(end, Vector3(0, WALL_TOP - 0.65, 0), Vector3(horizontal_span + BAND_WIDTH, 0.16, BAND_WIDTH), BAND)
-		var flank := _group(perimeter, "West" if side < 0 else "East", Vector3(side * CITY_WALL_X, 0, 0))
-		# Butt the side walls against the end walls, leaving each street open below its lintel.
-		var segment_start := NORTH_Z + WALL_THICKNESS * 0.5
-		var inner_south := SOUTH_Z - WALL_THICKNESS * 0.5
-		for street_z: float in STREET_ZS:
-			var opening_north := street_z - PORTAL_HALF_WIDTH
-			_backdrop_box(flank, Vector3(0, wall_y, (segment_start + opening_north) * 0.5),
-				Vector3(WALL_THICKNESS, wall_height, opening_north - segment_start), BODY)
-			_backdrop_box(flank, Vector3(0, (PORTAL_CEILING + WALL_TOP) * 0.5, street_z),
-				Vector3(WALL_THICKNESS, WALL_TOP - PORTAL_CEILING, PORTAL_HALF_WIDTH * 2.0), BODY)
-			segment_start = street_z + PORTAL_HALF_WIDTH
-		_backdrop_box(flank, Vector3(0, wall_y, (segment_start + inner_south) * 0.5),
-			Vector3(WALL_THICKNESS, wall_height, inner_south - segment_start), BODY)
-		_backdrop_box(flank, Vector3(0, WALL_TOP + 0.19, center_z), Vector3(CAP_WIDTH, 0.38, vertical_span - CAP_WIDTH), CAP)
-		_backdrop_box(flank, Vector3(0, WALL_TOP - 0.65, center_z), Vector3(BAND_WIDTH, 0.16, vertical_span - BAND_WIDTH), BAND)
-
-
 func _build_street(parent: Node3D, street_index: int, street_z: float) -> void:
 	const TUNNEL_EDGE := 0.38
 	const TUNNEL_COLOR := Color("596773")
 	var street := _group(parent, "Street%d" % (street_index + 1), Vector3(0, 0, street_z))
-	var portal_edge := CITY_WALL_X + WALL_THICKNESS * 0.5
-	var length := STREET_HALF_LENGTH - portal_edge
+	var length := STREET_HALF_LENGTH - TUNNEL_START
 	var clearance := PORTAL_CEILING - STREET_Y
 	for side in [-1, 1]:
 		var tunnel := _group(street, "WestTunnel" if side < 0 else "EastTunnel",
-			Vector3(side * (STREET_HALF_LENGTH + portal_edge) * 0.5, STREET_Y, 0))
+			Vector3(side * (STREET_HALF_LENGTH + TUNNEL_START) * 0.5, STREET_Y, 0))
 		for edge in [-1, 1]:
 			_backdrop_box(tunnel, Vector3(0, clearance * 0.5, edge * (PORTAL_HALF_WIDTH + TUNNEL_EDGE * 0.5)),
 				Vector3(length, clearance, TUNNEL_EDGE), TUNNEL_COLOR)
@@ -951,12 +962,13 @@ func _build_street_lamps(street: Node3D, glow: PlaneMesh, half_block := 0.0) -> 
 			_add_street_mesh(lamps, glow, Vector3(x, HEIGHT + 0.05, lamp_z))
 
 
-func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> void:
+func _add_street_mesh(parent: Node3D, mesh: Mesh, at: Vector3) -> MeshInstance3D:
 	var model := MeshInstance3D.new()
 	model.mesh = mesh
 	model.position = at
 	model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(model)
+	return model
 
 
 func _backdrop_box(parent: Node3D, at: Vector3, size: Vector3, color: Color) -> void:
