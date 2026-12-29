@@ -283,7 +283,7 @@ func _interactions() -> bool:
 	var bridge_eye := Vector3(4.2, 1.65, -2.0)
 	return _focus(shop_eye, Vector3(-3.34, 1.85, -3.05)) == "sell" \
 		and _focus(shop_eye, Vector3(-1.96, 1.86, -3.05)) == "sell" \
-		and _focus(shop_eye, Vector3(-2.65, 1.02, -2.36)) == "sell" \
+		and _focus(shop_eye, Vector3(-2.65, 1.02, -2.36)) == "" \
 		and _focus(bridge_eye, Vector3(5.35, 1.48, -4.12)) == "bridge" \
 		and _board_blocks_focus() \
 		and _focus(SPAWN + Vector3.UP * 1.65, Vector3(-2.65, 1.02, -2.36)) == "" \

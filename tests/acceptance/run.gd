@@ -156,20 +156,26 @@ func _route() -> bool:
 	await _hold(KEY_A, 126)
 	_look(-72.0)
 	await process_frame
-	_check(player.focus == &"", "Взгляд вниз у ларька уводит прицел с прилавка")
+	_check(player.focus == &"", "Взгляд вниз уводит прицел с продавца")
 	await _hold(KEY_E, 240)
 	_check(bar.ratio == 1.0 and state.air_percent == 80.0 and sun.light_energy < light
 		and board != null and board.text == "80.00%",
 		"До последней продажи в мире уже 80% воздуха")
 	_look(-35.0)
 	await process_frame
-	_check(player.focus == &"sell", "Прицел на прилавке")
+	await _hold(KEY_E)
+	_check(player.focus == &"" and state.money == 99.95 and bar.ratio == 1.0,
+		"Прилавок не принимает последний пакет")
+	_look(10.0)
+	await process_frame
+	_check(player.focus == &"sell", "Прицел на продавце в костюме")
 	await _hold(KEY_E)
 	_check(state.money == 100.0 and amount.text == "$100.00" and bar.ratio == 0.0,
-		"Продажа у прилавка даёт ровно стоимость перехода")
+		"Продажа продавцу даёт ровно стоимость перехода")
 	_check(receipt.text == "+$0.05" and receipt.modulate.a > 0.0,
 		"Квитанция показывает точную цену последнего пакета")
 
+	_look(-35.0)
 	await _hold(KEY_D, 126)
 	await _hold(KEY_5)
 	_key(KEY_E, true)

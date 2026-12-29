@@ -523,7 +523,7 @@ func _carton(parent: Node3D, at: Vector3, size: float, label: Color) -> void:
 
 func _build_shop() -> void:
 	var shop := _group(self, "AirKiosk", Vector3(-2.65, 0, -2.75))
-	var counter := _body(shop, "Counter", Vector3.ZERO, "sell")
+	var counter := _body(shop, "Counter", Vector3.ZERO)
 	_shape(counter, Vector3(0, 0.6, 0.05), Vector3(3.28, 1.2, 0.82))
 	var model := KIOSK.instantiate() as Node3D
 	shop.add_child(model)
@@ -570,6 +570,9 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 	guard.alpha_scissor_threshold = 0.42
 	guard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(guard)
+	var mask := BitMap.new()
+	mask.create_from_image_alpha(texture.get_image(), guard.alpha_scissor_threshold)
+	body.set_meta(&"aim_test", _hits_guard.bind(guard, mask))
 	_guards.append(guard)
 	var outline := ShaderMaterial.new()
 	outline.shader = preload("res://game/world/vendor_outline.gdshader")
@@ -577,13 +580,17 @@ func _add_guard(shop: Node3D, x: float, lift: float, texture: Texture2D, height:
 	_guard_outlines.append(outline)
 
 
+func _hits_guard(origin: Vector3, direction: Vector3, guard: Sprite3D, mask: BitMap) -> bool:
+	var size := guard.texture.get_size()
+	var uv := _aim_uv(origin, direction, guard, size * guard.pixel_size)
+	return Rect2(Vector2.ZERO, Vector2.ONE).has_point(uv) and mask.get_bitv(Vector2i(uv * size))
+
+
 func highlight_vendor(body: Object, camera: Camera3D) -> void:
 	for i in _guards.size():
 		var guard := _guards[i]
 		var outline := _guard_outlines[i]
 		if body == guard.get_parent():
-			var uv := _aim_uv(camera, guard, guard.texture.get_size() * guard.pixel_size)
-			outline.set_shader_parameter("aim", uv)
 			guard.material_overlay = outline
 		elif guard.material_overlay != null:
 			guard.material_overlay = null
@@ -591,16 +598,17 @@ func highlight_vendor(body: Object, camera: Camera3D) -> void:
 	var opening := _shop_clerk.mesh as QuadMesh
 	var aim := Vector2(-1, -1)
 	if body == _shop_clerk.get_parent():
-		aim = _aim_uv(camera, _shop_clerk, opening.size)
+		aim = _aim_uv(camera.global_position, -camera.global_basis.z, _shop_clerk, opening.size)
 	opening.material.set_shader_parameter("aim", aim)
 
 
-func _aim_uv(camera: Camera3D, surface: Node3D, size: Vector2) -> Vector2:
+func _aim_uv(origin: Vector3, direction: Vector3, surface: Node3D, size: Vector2) -> Vector2:
 	# The collider sits in front of the artwork. Project onto its actual plane.
-	var eye := surface.global_transform.affine_inverse() * camera.global_transform
-	if eye.origin.z <= 0.0 or eye.basis.z.z <= 0.0001:
+	var eye := surface.to_local(origin)
+	var ray := surface.global_basis.inverse() * direction
+	if eye.z <= 0.0 or ray.z >= -0.0001:
 		return Vector2(-1, -1)
-	var point := eye.origin - eye.basis.z * (eye.origin.z / eye.basis.z.z)
+	var point := eye - ray * (eye.z / ray.z)
 	return Vector2(0.5, 0.5) + Vector2(point.x, -point.y) / size
 
 

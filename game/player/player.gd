@@ -83,8 +83,9 @@ func _physics_process(delta: float) -> void:
 		_state.select_slot(_pending_slot)
 		_pending_slot = -1
 	_look_over_rail(delta)
-	_set_focus(_ray_target())
-	aimed_at.emit(_ray.get_collider(), _camera)
+	var body := _aimed_body()
+	_set_focus(_interaction(body))
+	aimed_at.emit(body, _camera)
 	var sprinting := Input.is_action_pressed(&"sprint")
 	var filling := _interact(delta, sprinting)
 	if filling != _filling:
@@ -117,7 +118,7 @@ func _interact(delta: float, sprinting: bool) -> bool:
 		if not _press_direction.is_equal_approx(-_camera.global_basis.z):
 			var forward := _ray.target_position
 			_ray.target_position = _ray.global_basis.inverse() * _press_direction * forward.length()
-			target = _ray_target()
+			target = _interaction(_aimed_body())
 			_ray.target_position = forward
 		_press_direction = Vector3.ZERO
 		_collecting = target == &""
@@ -144,10 +145,18 @@ func _move(delta: float, speed: float) -> void:
 	move_and_slide()
 
 
-func _ray_target() -> StringName:
+func _aimed_body() -> StaticBody3D:
 	_ray.force_raycast_update()
-	var target: StringName = &""
 	var body := _ray.get_collider() as StaticBody3D
+	if body != null and body.has_meta(&"aim_test"):
+		var test: Callable = body.get_meta(&"aim_test")
+		if not test.call(_ray.global_position, _ray.global_basis * _ray.target_position):
+			return null
+	return body
+
+
+func _interaction(body: StaticBody3D) -> StringName:
+	var target: StringName = &""
 	if body != null:
 		match body.get_meta(&"interaction", &""):
 			"sell":

@@ -2,12 +2,8 @@ shader_type spatial;
 render_mode unshaded, depth_draw_never, cull_back;
 
 uniform sampler2D portrait : filter_linear_mipmap, repeat_disable;
-uniform vec2 aim = vec2(-1.0);
 
 void fragment() {
-	if (textureLod(portrait, aim, 0.0).a < 0.42) {
-		discard;
-	}
 	vec2 dx = dFdx(UV) * 2.5;
 	vec2 dy = dFdy(UV) * 2.5;
 	float coverage = 0.0;

@@ -139,6 +139,23 @@ func _run() -> void:
 	_key(KEY_E, false)
 	await _ticks(2)
 	_check(main.state.slots[0] == 1.0, "Сбор до полного пакета")
+	main.player.position = Vector3(-2.65, 0.05, -0.75)
+	camera.look_at(Vector3(-2.65, 0.8, -2.35))
+	await _ticks(3)
+	await _press_e()
+	_check(main.player.focus == &"" and main.state.slots[0] == 1.0 and main.state.money == 0.0,
+		"Прицел на прилавке сохраняет полный пакет и баланс")
+	main.player.position = Vector3(-3.34, 0.05, -0.75)
+	camera.look_at(Vector3(-3.56, 2.15, -3.05))
+	await _ticks(3)
+	await _press_e()
+	_check(main.player.focus == &"" and main.state.slots[0] == 1.0 and main.state.money == 0.0,
+		"Прицел рядом с головой продавца не продаёт воздух")
+	for x in [-3.34, -1.96]:
+		camera.look_at(Vector3(x, 1.94, -3.05))
+		await _ticks(3)
+		_check(main.player.focus == &"sell", "Можно продать каждому продавцу в костюме")
+	await _approach(&"sell")
 	var stack := main.world.get_node("AirKiosk/DeliveryLine") as Node3D
 	_check(not main.world.has_node("AirStack"), "Маршрут начинается на ларьке")
 	_check(not stack.has_node("AirPulse"), "До продажи труба не активна")
