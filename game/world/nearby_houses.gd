@@ -9,11 +9,13 @@ const SHADOW = "513e4b"
 const LEAF = "407866"
 const HEIGHT = 2.25
 const PITCH = 1.67
-const WIDTHS = [5, 6, 5, 4, 6]
-const FLOORS = [10, 9, 13, 10, 11]
-const BRICK = ["c87861", "83aea0", "e4bb83", "a190a4", "d68e5c"]
-const STONE = ["e8ab85", "c2d7b9", "f2d4a9", "d1b3ac", "eeb481"]
-const METAL = ["39686c", "33666b", "366669", "475573", "374756"]
+const IVY = 5
+const IVY_COLORS = ["234c40", "386747", "548350", "709454", "94b566"]
+const WIDTHS = [5, 6, 5, 4, 6, 3]
+const FLOORS = [10, 9, 13, 10, 11, 10]
+const BRICK = ["c87861", "83aea0", "e4bb83", "a190a4", "d68e5c", "bd8062"]
+const STONE = ["e8ab85", "c2d7b9", "f2d4a9", "d1b3ac", "eeb481", "deb18a"]
+const METAL = ["39686c", "33666b", "366669", "475573", "374756", "354e53"]
 var masonry
 var panes = ShaderMaterial.new()
 var paint = {}
@@ -26,7 +28,8 @@ func populate(street_y: float, bricks, colors: Dictionary) -> void:
 	prepare()
 	# Leave the avenue and the street behind the roof open.
 	place(0, Vector3(-26, street_y, -2), 79, 1.07)
-	place(4, Vector3(25, street_y, -2), -80, 1.0)
+	place(4, Vector3(25, street_y, -3.1), -90, 1.0)
+	place(IVY, Vector3(20.9, street_y, 7.0), -90, 1.09)
 	place(3, Vector3(-32, street_y, 25), 123, 0.96)
 	place(1, Vector3(-18, street_y, 34), 155, 1.13)
 	place(2, Vector3(0, street_y, 36), 188, 1.0)
@@ -65,6 +68,7 @@ func prepare():
 	ball.radial_segments = 24
 	ball.rings = 12
 	shapes["ball"] = ball
+	shapes["ivy"] = ivy_leaf()
 	for key in ["cone", "drum", "slope"]:
 		var shape = CylinderMesh.new()
 		shape.radial_segments = 4 if key == "slope" else 24
@@ -89,6 +93,7 @@ func material(tint):
 			mat.emission_enabled = true
 			mat.emission = Color("ffc169")
 			mat.emission_energy_multiplier = 0.72
+		mat.vertex_color_use_as_albedo = tint in IVY_COLORS
 		mat.albedo_color = Color(tint)
 		mat.roughness = 0.84
 		mat.metallic_specular = 0.17
@@ -193,6 +198,88 @@ func escape(x, count):
 			box(x+sign_x*(k-4.5)*0.236, y+(k+0.5)*0.225, 0.70, 0.25, 0.046, 0.54, INK)
 
 
+func ivy_leaf() -> ArrayMesh:
+	# Two folded halves and a pale central vein share one reusable leaf mesh.
+	var leaf := SurfaceTool.new()
+	leaf.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rim := [Vector2(0, 0), Vector2(0.44, 0.1), Vector2(0.35, -0.18),
+		Vector2(0.58, -0.37), Vector2(0.24, -0.44), Vector2(0, -1.0)]
+	for side in [-1, 1]:
+		var shade := Color.WHITE if side == 1 else Color("c0d2cf")
+		for i in range(rim.size() - 1):
+			var a: Vector2 = rim[i]
+			var b: Vector2 = rim[i+1]
+			leaf.set_normal(Vector3.BACK)
+			leaf.set_color(shade)
+			leaf.add_vertex(Vector3(0, -0.32, 0.08))
+			for point in ([a,b] if side == 1 else [b,a]):
+				leaf.add_vertex(Vector3(point.x * side, point.y, 0))
+	leaf.set_color(Color(1.45, 1.35, 1.08))
+	for point in [Vector3(-0.028, 0, 0.09), Vector3(0.028, 0, 0.09), Vector3(0, -0.89, 0.09)]:
+		leaf.add_vertex(point)
+	return leaf.commit()
+
+
+func ivy_wall(side: int, span: float, top: float) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 885 + side
+	# Long stems follow the brick piers. Shorter ones spill over the arches.
+	for column in 4:
+		var x := (column - 1.5) * PITCH
+		var edge := column == 0 or column == 3
+		for strand in (5 if edge else 2):
+			var start := top + rng.randf_range(-0.25, 0.0)
+			var end := rng.randf_range(3.0, 8.0) if strand == 0 else rng.randf_range(6.0, top - 1.0)
+			var offset := (strand - (2.0 if edge else 0.5)) * 0.16
+			ivy_trail(rng, x + offset, start, end, 0.24 + 0.04 * strand)
+	for floor_index in FLOORS[IVY]:
+		var y := top - floor_index * HEIGHT
+		for i in 23:
+			var x := span * (i / 22.0 - 0.5)
+			var sweep := sin(1.7 * x + side + floor_index * 2.3)
+			if floor_index > 0 and sweep < -0.08:
+				continue
+			var start := y if floor_index == 0 else y - 0.29
+			var length := 0.62 + 0.47 * sweep + rng.randf_range(-0.23, 0.22)
+			if rng.randf() < 0.14:
+				length += 0.69
+			ivy_trail(rng, x, start, start - length, rng.randf_range(0.39, 0.49))
+
+
+func ivy_trail(rng: RandomNumberGenerator, x: float, start: float, end: float, depth: float) -> void:
+	var tip := Vector3(x, start, depth)
+	beam(Vector3(x, start, 0.05), tip, 0.027, IVY_COLORS[0])
+	var phase := rng.randf_range(0.0, TAU)
+	var index := 0
+	while tip.y > end:
+		var y := tip.y - rng.randf_range(0.105, 0.165)
+		var sway := 0.09 * sin(phase + y * 3.1) + 0.16 * sin(phase + y * 1.45)
+		var next := Vector3(x + sway, y, depth)
+		beam(tip, next, 0.028, IVY_COLORS[0])
+		var scale_factor := rng.randf_range(0.22, 0.36) * clampf((y - end) * 1.7, 0.5, 1.0)
+		var angle := rng.randf_range(0.32, 1.21) * (1 if index % 2 else -1)
+		var tint = IVY_COLORS[rng.randi_range(1, 4) if depth > 0.32 else rng.randi_range(0, 2)]
+		var pos := next + Vector3.BACK * 0.01
+		part("ivy", pos, Vector3.ONE * scale_factor, tint, Basis(Vector3.BACK, angle))
+		tip = next
+		index += 1
+
+
+func solar_roof(y: float) -> void:
+	for x in [-1.22, 1.22]:
+		for dx in [-0.86, 0.86]:
+			beam(Vector3(x+dx, y, 0.7), Vector3(x+dx, y+1.79, 0.7), 0.09, INK)
+			beam(Vector3(x+dx, y, 1.9), Vector3(x+dx, y+1.79, 0.7), 0.08, INK)
+		frame = Transform3D(Basis(Vector3.RIGHT, -0.72), Vector3(x, y+1.25, 1.22))
+		box(0, 0, 0, 2.37, 1.94, 0.12, INK)
+		box(0, 0, 0.07, 2.33, 1.90, 0.045, "adbdc5")
+		for col in 6:
+			for row in 5:
+				var tint := "284777" if col + row < 6 else "395d90"
+				box((col-2.5)*0.37, (row-2)*0.36, 0.10, 0.35, 0.34, 0.025, tint)
+		frame = Transform3D.IDENTITY
+
+
 func tier(style, cols, rows, base, count, ground):
 	var width = cols*PITCH+0.65
 	var depth = rows*PITCH+0.65
@@ -242,6 +329,8 @@ func tier(style, cols, rows, base, count, ground):
 				balcony(0, y-0.86, span-0.83, true)
 		if side==0 and style in [0, 4]:
 			escape((1.0 if style==0 else -1.0)*(bays/2.0-1)*PITCH, count)
+		if style == IVY:
+			ivy_wall(side, span, top)
 		if ground:
 			for j in bays:
 				var x = (j-(bays-1)*0.5)*PITCH
@@ -362,6 +451,8 @@ func greenhouse(y, parent):
 
 func roof(style, y, parent):
 	match style:
+		IVY:
+			solar_roof(y)
 		0:
 			clock_tower(y, parent)
 			for k in 2:
@@ -415,7 +506,7 @@ func place(style: int, at: Vector3, yaw: float, height_scale: float) -> void:
 	house.position = at
 	house.rotation_degrees.y = yaw
 	house.scale.y = height_scale
-	house.name = ["Clock", "Gardens", "Spire", "Mansard", "Reservoir"][style]
+	house.name = ["Clock", "Gardens", "Spire", "Mansard", "Reservoir", "Ivy"][style]
 	var cols = WIDTHS[style]
 	var count = FLOORS[style]
 	var rows = 4 if style in [0, 2, 4] else 3
