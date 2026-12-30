@@ -5,7 +5,8 @@ signal sold(revenue: float)
 
 const Balance = preload("res://game/core/balance.gd")
 
-var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
+const JAR_SLOT := 1
+var slots: Array[float] = [0.0, 0.0, -1.0, -1.0, -1.0]
 var selected := 0
 var money := 0.0
 const BLOWER_PRICE := 1.0

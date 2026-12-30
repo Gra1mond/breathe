@@ -30,7 +30,7 @@ func _physics_process(_delta: float) -> void:
 func _refresh() -> void:
 	world.blower_running = state.blower_running
 	world.set_air(state.air_percent)
-	hands.set_fill(state.slots[state.selected])
+	hands.set_fill(state.slots[state.selected], state.selected == State.JAR_SLOT)
 	hands.set_air(state.air_percent)
 	hud.refresh(state.slots, state.selected, state.money)
 	if state.bridge_open:
@@ -63,13 +63,14 @@ func _update_hint(target: StringName) -> void:
 			else:
 				hint = "E   Купить переход · $%s" % price
 		&"sell":
-			hint = "E   Продать воздух" if state.slots.max() > 0.0 else "Пакет пуст"
+			hint = "E   Продать воздух" if state.slots.max() > 0.0 else "Пакет и банка пусты"
 		_:
 			var fill := state.slots[state.selected]
 			if fill < 0.0:
-				hint = "1   Выбрать пакет"
+				hint = "1   Пакет     2   Банка"
 			elif fill >= 1.0:
-				hint = "Пакет полон · Наведите прицел на продавца в костюме у ларька"
+				var full := "Банка полна" if state.selected == State.JAR_SLOT else "Пакет полон"
+				hint = full + " · Наведите прицел на продавца в костюме у ларька"
 			elif fill == 0.0:
 				hint = "Удерживайте E, чтобы собрать воздух"
 			else:

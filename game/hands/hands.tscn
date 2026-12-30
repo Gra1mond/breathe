@@ -1,8 +1,15 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://game/hands/hands.gd" id="1"]
-[ext_resource type="Script" path="res://game/hands/arm_art.gd" id="2"]
 [ext_resource type="Script" path="res://game/hands/bag_art.gd" id="3"]
+
+[ext_resource type="PackedScene" path="res://game/models/inventor/inventor.fbx" id="4"]
+[ext_resource type="Script" path="res://game/hands/inventor.gd" id="5"]
+
+[sub_resource type="Environment" id="Studio"]
+ambient_light_source = 2
+ambient_light_color = Color(1, 1, 1, 1)
+ambient_light_energy = 0.45
 
 [node name="Hands" type="Node3D"]
 script = ExtResource("1")
@@ -12,11 +19,38 @@ layer = 1
 
 [node name="Artwork" type="Node2D" parent="Overlay"]
 
+[node name="View" type="Sprite2D" parent="Overlay/Artwork"]
+scale = Vector2(0.666667, 0.666667)
+
+[node name="Stage" type="SubViewport" parent="Overlay/Artwork/View"]
+own_world_3d = true
+transparent_bg = true
+size = Vector2i(1920, 1200)
+msaa_3d = 1
+
+[node name="Inventor" parent="Overlay/Artwork/View/Stage" instance=ExtResource("4")]
+visible = false
+script = ExtResource("5")
+
+[node name="Camera" type="Camera3D" parent="Overlay/Artwork/View/Stage"]
+near = 0.025
+current = true
+
+[node name="Light" type="DirectionalLight3D" parent="Overlay/Artwork/View/Stage"]
+rotation_degrees = Vector3(-55, 155, 0)
+
+[node name="Environment" type="WorldEnvironment" parent="Overlay/Artwork/View/Stage"]
+environment = SubResource("Studio")
+
 [node name="Bag" type="Node2D" parent="Overlay/Artwork"]
 script = ExtResource("3")
 
-[node name="LeftArm" type="Node2D" parent="Overlay/Artwork"]
-script = ExtResource("2")
+[node name="Jar" type="Node2D" parent="Overlay/Artwork"]
+visible = false
+script = ExtResource("3")
+is_jar = true
 
-[node name="RightArm" type="Node2D" parent="Overlay/Artwork"]
-script = ExtResource("2")
+[node name="Empty" type="Node2D" parent="Overlay/Artwork"]
+visible = false
+script = ExtResource("3")
+empty = true

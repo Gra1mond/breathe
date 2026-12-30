@@ -38,7 +38,7 @@ func _check(condition: bool, message: String) -> void:
 
 func _initial_state() -> bool:
 	var state := State.new()
-	_check(state.slots == [0.0, -1.0, -1.0, -1.0, -1.0], "Один пустой пакет и четыре свободных слота")
+	_check(state.slots == [0.0, 0.0, -1.0, -1.0, -1.0], "Пустые пакет и банка в первых двух слотах")
 	_check(state.selected == 0, "Выбран первый пакет")
 	_check(state.money == 0.0 and state.air_percent == 100.0, "Старт без денег при 100% воздуха")
 	_check(not state.bridge_open and state.bridge_price == 100.0, "Переход закрыт и стоит $100")
@@ -66,12 +66,11 @@ func _switch_and_resume() -> bool:
 	state.select_slot(-1)
 	state.select_slot(5)
 	_check(state.selected == 4, "Выбор вне пяти слотов игнорируется")
-	state.slots[2] = 0.0
-	state.select_slot(2)
+	state.select_slot(1)
 	state.collect(2.0)
 	state.select_slot(0)
 	state.collect(2.5)
-	_check(state.slots == [1.0, -1.0, 0.5, -1.0, -1.0], "Наполняется только выбранный пакет")
+	_check(state.slots == [1.0, 0.5, -1.0, -1.0, -1.0], "Пакет и банка сохраняют объёмы независимо")
 	return true
 
 
