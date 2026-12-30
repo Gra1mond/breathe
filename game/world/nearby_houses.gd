@@ -18,6 +18,7 @@ const STONE = ["e8ab85", "c2d7b9", "f2d4a9", "d1b3ac", "eeb481", "deb18a"]
 const METAL = ["39686c", "33666b", "366669", "475573", "374756", "354e53"]
 var masonry
 var panes = ShaderMaterial.new()
+var snow_caps: Array[MultiMeshInstance3D] = []
 var paint = {}
 var shapes = {}
 var batches = {}
@@ -65,6 +66,12 @@ func arch():
 func prepare():
 	panes.shader = preload("res://game/world/nearby_windows.gdshader")
 	paint["glass"] = panes
+	var snow := ShaderMaterial.new()
+	snow.shader = preload("res://game/world/snow_caps.gdshader")
+	paint["snow"] = snow
+	var cap := BoxMesh.new()
+	cap.subdivide_width = 6
+	shapes["cap"] = cap
 	shapes["arch"] = arch()
 	shapes["box"] = BoxMesh.new()
 	var ball = SphereMesh.new()
@@ -125,8 +132,18 @@ func assemble(parent):
 		display.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		display.multimesh = group
 		display.material_override = material(pair[1])
+		if pair[0] == "cap":
+			display.name = "SnowCaps"
+			display.hide()
+			snow_caps.append(display)
 		parent.add_child(display)
 	batches.clear()
+
+
+func set_snow(cover: float) -> void:
+	paint["snow"].set_shader_parameter("snow_cover", cover)
+	for cap in snow_caps:
+		cap.visible = cover > 0.0
 
 
 func box(x, y, z, w, h, d, color, angle=0.0):
@@ -156,6 +173,7 @@ func railing(x, y, z, w, hue):
 
 func balcony(x, y, w, garden):
 	box(x, y, 0.51, w+0.15, 0.13, 1.04, TRIM)
+	part("cap", Vector3(x, y+0.06, 0.54), Vector3(w+0.18, 0.13, 1.06), "snow")
 	box(x, y-0.09, 0.51, w+0.06, 0.08, 0.96, INK)
 	railing(x, y+0.07, 0.97, w, INK)
 	for side in [-1, 1]:
@@ -176,6 +194,8 @@ func window(x, y, style, top):
 	box(x, y+0.14, 0.19, width-0.26, 0.052, 0.045, METAL[style])
 	box(x, y-0.05, 0.19, 0.046, h-0.31, 0.05, METAL[style])
 	box(x, y-h*0.5, 0.12, width+0.09, 0.115, 0.28, TRIM)
+	part("cap", Vector3(x, y-h*0.5+0.05, 0.22), Vector3(width+0.12, 0.16, 0.16), "snow")
+	part("cap", Vector3(x, y+0.165, 0.2), Vector3(width-0.26, 0.065, 0.09), "snow")
 	box(x, y-h*0.5-0.1, 0.07, width-0.07, 0.08, 0.16, SHADOW)
 	if top or style == 0:
 		box(x, y+h*0.49, 0.12, 0.18, 0.22, 0.15, STONE[style])
@@ -311,6 +331,7 @@ func tier(style, cols, rows, base, count, ground):
 		var reach = depth if side%2==0 else width
 		var turn = Basis(Vector3.UP, side*PI/2)
 		frame = Transform3D(turn, turn*Vector3(0, 0, reach*0.5))
+		part("cap", Vector3(0, top+0.06, 0.29), Vector3(span+0.72, 0.16, 0.22), "snow")
 		for s in [-1, 1]:
 			var x = s*(span*0.5-0.19)
 			box(x, (top+base)/2, 0.04, 0.21, top-base, 0.13, stone)

@@ -12,6 +12,7 @@ varying vec2 stone_uv;
 
 uniform vec3 brick : source_color;
 uniform float night;
+uniform float snow_cover;
 uniform float window_contrast = 0.62;
 uniform float lamps = 0.85;
 uniform vec3 glass : source_color = vec3(0.32, 0.37, 0.40);
@@ -79,6 +80,8 @@ void fragment() {
 	// A light stone sill and an inset lintel share the same anti-aliased bay mask.
 	float sill = coverage(point - vec2(0.0,size.y + 0.06), footprint, vec2(size.x + 0.062,0.023));
 	stone = mix(stone, brick * 1.19, sill * readable);
+	float frost = coverage(point - vec2(0.0, size.y + 0.035), footprint, vec2(size.x + 0.064, 0.035));
+	stone = mix(stone, vec3(0.84,0.93,1.0), frost * readable * snow_cover);
 	float streak = point.y + point.x*0.53 + parallax*0.18;
 	float sheen = smoothstep(-0.19,-0.12,streak) - smoothstep(-0.08,-0.01,streak);
 	pane_color += vec3(0.079,0.12,0.14) * sheen * (1.0-night) * readable;
