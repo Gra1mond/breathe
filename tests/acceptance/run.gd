@@ -14,11 +14,59 @@ func _initialize() -> void:
 		push_error("Приёмка не завершилась за 30 игровых секунд")
 		quit(1))
 	root.add_child(main)
-	if await _route() != true:
+	if "--unlimited-money" in OS.get_cmdline_user_args():
+		await _blower_purchase()
+	elif await _route() != true:
 		_check(false, "Маршрут не завершён")
 	main.free()
 	print("acceptance: ошибок: ", failures)
 	quit(1 if failures else 0)
+
+
+func _blower_purchase() -> void:
+	var player = main.player
+	player.position = Vector3(-4.25, 0.05, 2)
+	var camera := root.get_camera_3d()
+	camera.look_at(Vector3(-4.25, 1.15, .15))
+	await _frames(8)
+	_check(player.focus == &"blower", "Вентилятор доступен в магазине")
+	await _hold(KEY_E)
+	var rotor = main.world.find_child("Rotor", true, false)
+	if rotor == null:
+		_check(false, "Нет ротора")
+		return
+	var angle: float = rotor.rotation.x
+	var rear = main.world.find_child("CoolingRotor", true, false)
+	if rear == null:
+		_check(false, "Нет задней крыльчатки")
+		return
+	var rear_angle: float = rear.rotation.x
+	await _frames(8)
+	_check(rear.rotation.x != rear_angle, "Вращение задней крыльчатки")
+	_check(rotor.rotation.x != angle, "После покупки лопасти вращаются")
+	_check(is_inf(main.state.money), "Безлимитный баланс")
+	await _hold(KEY_E)
+	angle = rotor.rotation.x
+	rear_angle = rear.rotation.x
+	await _frames(8)
+	_check(is_equal_approx(rear.rotation.x, rear_angle), "Остановка задней крыльчатки")
+	_check(is_equal_approx(rotor.rotation.x, angle), "Повторное E останавливает ротор")
+	await _hold(KEY_F8)
+	var rack := main.world.get_node("BlowerTest") as Node3D
+	var rotors := rack.find_children("Rotor", "Node3D", true, false)
+	_check(rotors.size() == 100, "На стенде сто вентиляторов")
+	_check(rack.find_children("CoolingRotor", "Node3D", true, false).size() == 100, "Сто задних крыльчаток")
+	await _frames(8)
+	for fan in rotors:
+		_check(not is_zero_approx(fan.rotation.x), "Лопасти на стенде вращаются")
+	for enabled in [false, true]:
+		await _hold(KEY_F9)
+		for fan in rotors:
+			var blower = fan.get_parent()
+			_check(blower.housing.visible == enabled, "Переключение LOD стенда")
+			_check((blower.original.visibility_range_end > 0) == enabled, "Дальность исходной сетки")
+	await _hold(KEY_F8)
+	_check(not main.world.has_node("BlowerTest"), "Стенд убран")
 
 
 func _check(ok: bool, message: String) -> void:
@@ -37,6 +85,8 @@ func _frames(count: int) -> void:
 func _key(code: Key, pressed: bool, location := KEY_LOCATION_UNSPECIFIED) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
+	if Engine.get_version_info().minor < 8:
+		event.device = InputMap.action_get_events(&"interact")[0].device
 	event.pressed = pressed
 	event.location = location
 	Input.parse_input_event(event)

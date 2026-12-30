@@ -10,6 +10,8 @@ var state := State.new()
 
 
 func _ready() -> void:
+	if "--unlimited-money" in OS.get_cmdline_user_args():
+		state.money = INF
 	state.changed.connect(_refresh)
 	state.sold.connect(hud.confirm_sale)
 	state.sold.connect(world.dispatch_air)
@@ -26,6 +28,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _refresh() -> void:
+	world.blower_running = state.blower_running
 	world.set_air(state.air_percent)
 	hands.set_fill(state.slots[state.selected])
 	hands.set_air(state.air_percent)
@@ -46,6 +49,13 @@ func _update_hint(target: StringName) -> void:
 		return
 	var hint: String
 	match target:
+		&"blower":
+			if state.blower_owned:
+				hint = "E   Выключить вентилятор" if state.blower_running else "E   Включить вентилятор"
+			elif state.money < State.BLOWER_PRICE:
+				hint = "Вентилятор · $%.2f — не хватает денег" % State.BLOWER_PRICE
+			else:
+				hint = "E   Купить вентилятор · $%.2f" % State.BLOWER_PRICE
 		&"bridge":
 			var price := "%.2f" % state.bridge_price
 			if state.money < state.bridge_price:

@@ -123,6 +123,8 @@ func _interact(delta: float, sprinting: bool) -> bool:
 		_press_direction = Vector3.ZERO
 		_collecting = target == &""
 		match target:
+			&"blower":
+				_state.use_blower()
 			&"sell":
 				_state.sell()
 			&"bridge":
@@ -159,6 +161,8 @@ func _interaction(body: StaticBody3D) -> StringName:
 	var target: StringName = &""
 	if body != null:
 		match body.get_meta(&"interaction", &""):
+			"blower":
+				target = &"blower"
 			"sell":
 				target = &"sell"
 			"bridge":

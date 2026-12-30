@@ -64,6 +64,8 @@ func finish() -> void:
 
 
 func _format_money(money: float) -> String:
+	if is_inf(money):
+		return "$∞"
 	var digits := String.num(money, MONEY_DECIMALS)
 	var shown := digits.to_float()
 	# Никогда не показываем больше, чем можно потратить, даже перед $100.

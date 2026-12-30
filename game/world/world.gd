@@ -6,6 +6,10 @@ const GUARD_BRONZE := preload("res://game/world/guard_bronze.svg")
 const GUARD_PEACH := preload("res://game/world/guard_peach.svg")
 const VENT := preload("res://game/models/vent.glb")
 const KIOSK := preload("res://game/models/kiosk.glb")
+const LAMP := preload("res://game/models/quay_lamp.glb")
+const BULB := preload("res://game/models/festoon_bulb.glb")
+const PETROL := Color("297781")
+const BRASS := Color("c99152")
 const SHOP_FACADE := preload("res://game/models/shop_facade.glb")
 const BRIDGE := preload("res://game/models/bridge.glb")
 const TANK := preload("res://game/models/water_tower.glb")
@@ -86,6 +90,13 @@ var _drum_tower := CylinderMesh.new()
 var _distance_haze := ShaderMaterial.new()
 var _glass_paints: Dictionary[bool, ShaderMaterial] = {}
 var _facades: Array[ShaderMaterial] = []
+var _halos: Dictionary[Color, ShaderMaterial] = {}
+var _shop_blower: Node3D
+var blower_running := false:
+	set(value):
+		blower_running = value
+		_shop_blower.set_process(value)
+var _blower_test: Node3D
 var _warm_lights: Array[OmniLight3D] = []
 var _air := 100.0
 var _sky: ProceduralSkyMaterial
@@ -167,6 +178,16 @@ func _finish_crossing() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event.pressed and not event.echo and event.physical_keycode == KEY_F9 and _blower_test:
+		for fan in _blower_test.get_children():
+			if fan.has_method("toggle_lod"):
+				fan.toggle_lod()
+		get_viewport().set_input_as_handled()
+		return
+	if event.pressed and not event.echo and event.physical_keycode == KEY_F8 and "--unlimited-money" in OS.get_cmdline_user_args():
+		toggle_blower_test()
+		get_viewport().set_input_as_handled()
+		return
 	if not event.pressed or event.echo:
 		return
 	if event.physical_keycode == KEY_F:
@@ -413,6 +434,10 @@ func _build_roof() -> void:
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
+	for side: float in [-1, 1]:
+		_lantern(roof, Vector3(side * 7.9, 0, -4.65))
+		_lantern(roof, Vector3(side * 6.4, 0, 5.18))
+	_festoon(roof, Vector3(0, 2.8, 5.48), 16, 24)
 	var left := BRIDGE_X - BRIDGE_WIDTH * 0.5
 	var right := BRIDGE_X + BRIDGE_WIDTH * 0.5
 	_rail(roof, Vector3((left - 8.0) * 0.5, 0, ROOF_EDGE + 0.1), left + 8.0)
@@ -638,6 +663,14 @@ func _build_shop() -> void:
 
 
 func _build_shop_facade() -> void:
+	var stand := _body(self, "BlowerDisplay", Vector3(-4.25, 0, .15), "blower")
+	_shape(stand, Vector3(0, .74, 0), Vector3(1.02, 1.48, .88))
+	_box(stand, Vector3(0, .41, 0), Vector3(.9, .82, .76), PETROL)
+	_box(stand, Vector3(0, .84, 0), Vector3(1.02, .06, .88), BRASS)
+	_letter(stand, "ВЕНТИЛЯТОР", Vector3(0, .68, .385), 54, .0021, Color("fff3cf"))
+	var blower := _add_blower(stand, Vector3(0, .87, 0))
+	blower.set_process(false)
+	_shop_blower = blower
 	var shop := _body(self, "ShopFacade", Vector3(-6.0, 0, -2.65))
 	shop.rotation.y = deg_to_rad(30.0)
 	var collider := CollisionShape3D.new()
@@ -1562,3 +1595,85 @@ func _neon(parent: Node3D, words: String, at: Vector3, width: float, hue: Color)
 	light.omni_range = 1.05
 	light.position.z = 0.25
 	plate.add_child(light)
+
+
+func _lit_glass(tint: Color) -> StandardMaterial3D:
+	var glass := _material(tint)
+	glass.emission_enabled = true
+	glass.emission = tint
+	_house_materials[glass] = tint
+	return glass
+
+
+func _lit_prop(parent: Node3D, scene: PackedScene, at: Vector3, tint: Color) -> Node3D:
+	var prop := scene.instantiate() as Node3D
+	prop.position = at
+	parent.add_child(prop)
+	var glass := prop.get_node("Glow") as MeshInstance3D
+	glass.material_override = _lit_glass(tint)
+	glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_halo(prop, glass.get_aabb().get_center(), 1.85 if scene == LAMP else 0.58, tint)
+	return prop
+
+
+func _halo(parent: Node3D, at: Vector3, diameter: float, tint: Color) -> void:
+	if not _halos.has(tint):
+		var paint := ShaderMaterial.new()
+		paint.shader = preload("res://game/world/halo.gdshader")
+		paint.set_shader_parameter("tint", tint)
+		_halos[tint] = paint
+	var halo := QuadMesh.new()
+	halo.size = Vector2.ONE * diameter
+	halo.material = _halos[tint]
+	_add_street_mesh(parent, halo, at)
+
+
+func _lantern(parent: Node3D, at: Vector3) -> void:
+	var post := _lit_prop(parent, LAMP, at, Color("ffda8a"))
+	_box(post, Vector3.UP * 1.2, Vector3(0.16, 0.07, 0.16), BRASS)
+	var light := OmniLight3D.new()
+	light.name = "Lantern"
+	light.position.y = 2.29
+	light.light_color = STREET_LAMP_COLOR
+	light.omni_range = 4.4
+	post.add_child(light)
+	_warm_lights.append(light)
+
+
+func _festoon(parent: Node3D, start: Vector3, width: float, count: int) -> void:
+	const COLORS := [Color("ff3854"), Color("30ed92"), Color("ffac21"), Color("348aff"), Color("db55ff")]
+	var last := start + Vector3.LEFT * width * 0.5
+	for i in range(1, count + 1):
+		var t := float(i) / count
+		var point := start + Vector3(width * (t - 0.5), -width * 0.046 * sin(PI * t), 0)
+		var cable := _box(parent, (point + last) / 2, Vector3(point.distance_to(last), 0.024, 0.024), INK)
+		cable.rotation.z = atan2(point.y - last.y, point.x - last.x)
+		last = point
+		if i == count:
+			break
+		_lit_prop(parent, BULB, point, COLORS[(i - 1) % COLORS.size()])
+
+
+func _add_blower(parent: Node3D, at: Vector3) -> Node3D:
+	var blower := preload("res://game/models/blower.glb").instantiate() as Node3D
+	blower.set_script(preload("res://game/world/blower.gd"))
+	blower.position = at
+	blower.rotation.y = deg_to_rad(105)
+	blower.scale = Vector3.ONE * .79
+	parent.add_child(blower)
+	return blower
+
+
+func toggle_blower_test() -> void:
+	if _blower_test:
+		_blower_test.queue_free()
+		_blower_test = null
+		return
+	_blower_test = _group(self, "BlowerTest", Vector3(0, 0, -.5))
+	for row in 10:
+		var height := .79 + row * .88
+		_box(_blower_test, Vector3(0, height - .04, 0), Vector3(10.5, .08, .9), PETROL)
+		for column in 10:
+			_add_blower(_blower_test, Vector3((column - 4.5) * 1.04, height, 0))
+	for side in [-1, 1]:
+		_box(_blower_test, Vector3(side * 5.25, 4.36, 0), Vector3(.1, 8.72, .85), PETROL)
