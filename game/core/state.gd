@@ -8,6 +8,9 @@ const Balance = preload("res://game/core/balance.gd")
 var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
 var selected := 0
 var money := 0.0
+const BLOWER_PRICE := 1.0
+var blower_owned := false
+var blower_running := false
 var air_percent := Balance.INITIAL_AIR_PERCENT
 var bridge_open := false
 var bridge_price := Balance.BRIDGE_PRICE
@@ -56,13 +59,26 @@ func sell() -> float:
 	if volume == 0.0:
 		return 0.0
 	var revenue := volume * Balance.BAG_PRICE
-	var credit := revenue - _money_error
-	var total := money + credit
-	_money_error = (total - money) - credit
-	money = total
+	if is_finite(money):
+		var credit := revenue - _money_error
+		var total := money + credit
+		_money_error = (total - money) - credit
+		money = total
 	changed.emit()
 	sold.emit(revenue)
 	return revenue
+
+
+func use_blower() -> void:
+	if bridge_open:
+		return
+	if not blower_owned:
+		if money < BLOWER_PRICE:
+			return
+		money -= BLOWER_PRICE
+		blower_owned = true
+	blower_running = not blower_running
+	changed.emit()
 
 
 func buy_bridge() -> bool:
