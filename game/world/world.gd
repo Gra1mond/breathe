@@ -434,10 +434,12 @@ func _build_roof() -> void:
 	_rail(roof, Vector3(-7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(7.9, 0, 0.4), 10.4, true)
 	_rail(roof, Vector3(0, 0, 5.5), 16)
+	const CORNER_LAMP_X := 7.65
+	const REAR_LAMP_Z := 5.25
 	for side: float in [-1, 1]:
-		_lantern(roof, Vector3(side * 7.9, 0, -4.65))
-		_lantern(roof, Vector3(side * 6.4, 0, 5.18))
-	_festoon(roof, Vector3(0, 2.8, 5.48), 16, 24)
+		_lantern(roof, Vector3(side * CORNER_LAMP_X, 0, ROOF_EDGE + 0.35))
+		_lantern(roof, Vector3(side * CORNER_LAMP_X, 0, REAR_LAMP_Z))
+	_festoon(roof, Vector3(0, 2.08, REAR_LAMP_Z), CORNER_LAMP_X * 2.0, 24)
 	var left := BRIDGE_X - BRIDGE_WIDTH * 0.5
 	var right := BRIDGE_X + BRIDGE_WIDTH * 0.5
 	_rail(roof, Vector3((left - 8.0) * 0.5, 0, ROOF_EDGE + 0.1), left + 8.0)

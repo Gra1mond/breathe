@@ -1,28 +1,44 @@
 extends Node3D
 
 const BAG := preload("res://game/hands/bag_art.gd")
-const ARM := preload("res://game/hands/arm_art.gd")
+const LOWER_TIME := 0.18
+const RAISE_TIME := 0.22
 
 var _fill := 0.0
 var _display_fill := 0.0
-var _wind_time := 0.0
+var _lowered := 0.0
+var _collecting := false
 
 @onready var _art: Node2D = $Overlay/Artwork
+@onready var _stage: SubViewport = $Overlay/Artwork/View/Stage
 @onready var _bag: BAG = $Overlay/Artwork/Bag
-@onready var _left: ARM = $Overlay/Artwork/LeftArm
-@onready var _right: ARM = $Overlay/Artwork/RightArm
+@onready var _jar: BAG = $Overlay/Artwork/Jar
+@onready var _empty: BAG = $Overlay/Artwork/Empty
+@onready var _held: BAG = _bag
+@onready var _requested: BAG = _bag
 
 
-## Selected slot: -1 means no bag; 0..1 is the actual contained volume.
-func set_fill(value: float) -> void:
-	if value == _fill:
-		return
-	var switched_presence := (_fill < 0.0) != (value < 0.0)
+func set_fill(value: float, is_jar := false) -> void:
 	_fill = value
-	if not is_node_ready() or switched_presence:
-		_display_fill = maxf(value, 0.0)
-		if is_node_ready():
-			_update_pose()
+	_requested = _empty if value < 0.0 else (_jar if is_jar else _bag)
+	_held.drawing_air = _collecting and _held == _requested
+	if _held != _requested and (_held.empty or _requested.empty):
+		_lowered = 0.0
+		_equip()
+		_layout()
+
+
+func _equip() -> void:
+	_held.drawing_air = false
+	_held.hide()
+	_held = _requested
+	_held.show()
+	_stage.get_node("Inventor").pose(_held.is_jar, _held.empty)
+	if not _held.empty:
+		_display_fill = _fill
+		_held.equip(_stage)
+		_held.set_volume(_fill)
+		_held.drawing_air = _collecting
 
 
 var _light := Color.WHITE
@@ -35,7 +51,8 @@ func set_light(tint: Color) -> void:
 
 
 func set_collecting(active: bool) -> void:
-	_bag.drawing_air = active
+	_collecting = active
+	_held.drawing_air = active and _held == _requested
 
 
 func set_air(percent: float) -> void:
@@ -45,54 +62,34 @@ func set_air(percent: float) -> void:
 
 
 func _ready() -> void:
+	$Overlay/Artwork/View.texture = _stage.get_texture()
+	_bag.mount(_stage)
+	_jar.mount(_stage)
 	get_viewport().size_changed.connect(_layout)
+	_equip()
 	_layout()
-	_update_pose()
 
 
 func _process(delta: float) -> void:
-	_wind_time += delta
-	var next_fill := move_toward(_display_fill, _fill, delta * 6.0)
-	var width := _grip_width(next_fill)
-	if next_fill != _display_fill:
-		_display_fill = next_fill
-		_position_grips(Vector2(width, 0.0))
-	_update_bag(width)
+	if _held != _requested:
+		_lowered = move_toward(_lowered, 1.0, delta / LOWER_TIME)
+		_layout()
+		if _lowered == 1.0:
+			_equip()
+		return
+	if _lowered > 0.0:
+		_lowered = move_toward(_lowered, 0.0, delta / RAISE_TIME)
+		_layout()
+	if _held.empty or _display_fill == _fill:
+		return
+	var speed := 3.2 if _fill < _display_fill else 6.0
+	_display_fill = move_toward(_display_fill, _fill, delta * speed)
+	_held.set_volume(_display_fill)
 
 
 func _layout() -> void:
 	var frame := get_viewport().get_visible_rect().size
-	_art.position = frame * Vector2(0.5, 0.658)
+	_art.position = frame * Vector2(0.5, 0.658 + 0.46 * smoothstep(0.0, 1.0, _lowered))
 	_art.scale = Vector2.ONE * (minf(frame.x, frame.y) / 720.0)
-
-
-func _update_pose() -> void:
-	var relaxed := _fill < 0.0
-	var size_factor := 0.85 if relaxed else 1.0
-	var width := _grip_width(_display_fill)
-	_position_grips(Vector2(164.0, 18.0) if relaxed else Vector2(width, 0.0))
-	_left.transform = Transform2D(PI + (0.16 if relaxed else 0.0),
-		Vector2(size_factor, -size_factor), 0.0, _left.position)
-	_right.transform = Transform2D(-0.16 if relaxed else 0.0,
-		Vector2.ONE * size_factor, 0.0, _right.position)
-	_left._relax(relaxed)
-	_right._relax(relaxed)
-	_bag.visible = not relaxed
-	set_process(not relaxed)
-	if not relaxed:
-		_update_bag(width)
-
-
-func _position_grips(grip: Vector2) -> void:
-	_left.position = Vector2(-grip.x, grip.y)
-	_right.position = grip
-
-
-func _grip_width(fill: float) -> float:
-	return lerpf(87.0, 110.0, fill)
-
-
-func _update_bag(width: float) -> void:
-	var gust := 0.5 + 0.5 * sin(_wind_time * 1.3)
-	var ripple := sin(_wind_time * 5.4) + 0.38 * sin(_wind_time * 9.1)
-	_bag._deform(_display_fill, width, ripple * gust * lerpf(6.5, 2.3, _display_fill))
+	var view := $Overlay/Artwork/View as Sprite2D
+	_stage.size.x = ceili(frame.x / (_art.scale.x * view.scale.x))

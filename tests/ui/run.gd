@@ -30,14 +30,14 @@ func _record(test: StringName, succeeded: bool) -> void:
 
 func _test_empty_inventory() -> bool:
 	var hud = _make_hud()
-	var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
+	var slots: Array[float] = [0.0, 0.0, -1.0, -1.0, -1.0]
 	hud.refresh(slots, 4, 0.0)
 	var row := hud.get_node("Display/Inventory") as HBoxContainer
 	var ok := row.get_child_count() == 5
 	for i in row.get_child_count():
 		var slot := row.get_child(i) as Panel
 		ok = _expect(slot.get_node("Number").text == str(i + 1), "Ячейки подписаны 1–5") and ok
-		ok = _expect(slot.get_node("Bag").visible == (i == 0), "Значок только в слоте с пакетом") and ok
+		ok = _expect(slot.get_node("Bag").visible == (i < 2), "Значки пакета и банки в первых двух слотах") and ok
 		ok = _expect(not slot.get_node("Fill").visible, "Для выбранного свободного слота нет полосы") and ok
 		var frame := slot.get_theme_stylebox("panel") as StyleBoxFlat
 		ok = _expect((frame.border_width_top > 1) == (i == 4), "Выбранный свободный слот выделен рамкой") and ok
@@ -47,30 +47,30 @@ func _test_empty_inventory() -> bool:
 
 func _test_bag_fills_and_empties() -> bool:
 	var hud = _make_hud()
-	var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
+	var slots: Array[float] = [0.0, 0.0, -1.0, -1.0, -1.0]
 	hud.refresh(slots, 0, 0.0)
 	var slot := hud.get_node("Display/Inventory").get_child(0) as Panel
 	var bag := slot.get_node("Bag") as Control
-	var outline := bag.get_node("Outline") as Line2D
+	var body := bag.get_node("Body") as Polygon2D
 	var bar := slot.get_node("Fill") as ProgressBar
-	var empty := outline.points
+	var empty := body.polygon
 
 	slots[0] = 0.25
 	hud.refresh(slots, 0, 0.0)
-	var quarter := outline.points
-	var ok := _expect(bar.visible and bar.ratio == 0.25 and quarter != empty, "При сборе пакет расправляется, полоска растёт")
+	var quarter := body.polygon
+	var ok := _expect(body.texture != null and body.uv.size() == quarter.size() and bar.visible and bar.ratio == 0.25 and quarter == empty, "При сборе фото неподвижно, полоска растёт")
 	hud.refresh(slots, 1, 0.0)
-	ok = _expect(bag.visible and not bar.visible and outline.points == quarter, "Смена слота не скрывает пакет и не меняет объём") and ok
+	ok = _expect(bag.visible and not bar.visible and body.polygon == quarter, "Смена слота не скрывает пакет и не меняет объём") and ok
 	hud.refresh(slots, 0, 0.0)
 	ok = _expect(bar.visible and bar.ratio == 0.25, "При возврате виден сохранённый объём") and ok
 
 	slots[0] = 1.0
 	hud.refresh(slots, 0, 0.0)
-	ok = _expect(bar.ratio == 1.0 and outline.points != quarter, "Полный пакет отличается от частичного") and ok
+	ok = _expect(bar.ratio == 1.0 and body.polygon == empty, "Полная шкала под тем же фото") and ok
 
 	slots[0] = 0.0
 	hud.refresh(slots, 0, 0.05)
-	ok = _expect(bag.visible and outline.points == empty and bar.visible and bar.ratio == 0.0, "После продажи пакет остаётся, полоска пуста") and ok
+	ok = _expect(bag.visible and body.polygon == empty and bar.visible and bar.ratio == 0.0, "После продажи пакет остаётся, полоска пуста") and ok
 	var amount := hud.get_node("Display/Balance/Amount") as Label
 	ok = _expect(amount.text == "$0.05", "После продажи выручка видна на плашке") and ok
 	hud.free()
@@ -79,7 +79,7 @@ func _test_bag_fills_and_empties() -> bool:
 
 func _test_balance_preserves_subcents() -> bool:
 	var hud = _make_hud()
-	var slots: Array[float] = [0.0, -1.0, -1.0, -1.0, -1.0]
+	var slots: Array[float] = [0.0, 0.0, -1.0, -1.0, -1.0]
 	var amount := hud.get_node_or_null("Display/Balance/Amount") as Label
 	if amount == null:
 		hud.free()

@@ -1,129 +1,135 @@
 extends Node2D
 
-# UV-like coordinates: ±1 at the two pinches, v=0 on the mouth, v=1 at the base.
 var drawing_air := false
 var flow := 0.0
+@export var is_jar := false
+@export var empty := false
 var _clock := 0.0
-var _pleats_start: int
-var _pieces: Array[Polygon2D] = []
-var _silhouettes: Array[PackedVector2Array] = []
+var _film := ShaderMaterial.new()
+var model: Node3D
+var _mouth_y := 0.0
+var _lid: Node3D
+const CAP_HEIGHT := 0.94
+var _elapsed := 0.0
+var _full := false
+var opening := 0.0
+
+
+func equip(stage: SubViewport) -> void:
+	# A longer lens keeps the jar's base from filling the lower half of the glass.
+	var camera := stage.get_node("Camera") as Camera3D
+	camera.position = Vector3(0, 0.913, -1.196) if is_jar else Vector3(0, 0.843, -0.019)
+	camera.fov = 47.92 if is_jar else 140.3
+	camera.look_at(camera.position + Vector3.BACK)
+	var view := stage.get_parent() as Sprite2D
+	view.scale.x = view.scale.y if is_jar else 0.865
+	view.position.y = -140 if is_jar else -100
+	var mouth := model.to_global(Vector3(0, 0.88 if is_jar else 0.45, 0))
+	var screen := camera.unproject_position(mouth)
+	_mouth_y = view.position.y + (screen.y - stage.size.y * 0.5) * view.scale.y
+	if is_jar:
+		_elapsed = 0.0
+		_lid.visible = true
+		_lid.position = Vector3(0, CAP_HEIGHT, 0)
+		_lid.rotation = Vector3.ZERO
+	else:
+		opening = 0.0
+		_film.set_shader_parameter("opening", opening)
+	flow = 0.0
+	_film.set_shader_parameter("intake", flow)
+	queue_redraw()
+
+
+func _animate_lid(delta: float) -> void:
+	# Follow the same path back to the threads, slowing down for the final turn.
+	var speed := 1.0
+	if _full:
+		speed = -1.35 if _elapsed > 0.29 else -0.5
+	_elapsed = clampf(_elapsed + minf(delta, 0.05) * speed, 0.0, 1.12)
+	var twist := smoothstep(0.10, 0.29, _elapsed)
+	var t := maxf(_elapsed - 0.29, 0.0)
+	_lid.rotation = Vector3(5.2 * t, 3.8 * twist, -3.0 * t)
+	_lid.position = Vector3(-1.9 * t, CAP_HEIGHT + 0.06 * twist + 1.65 * t - 5.2 * t * t, 0.0)
+	_lid.visible = _lid.position.y > -0.8
 
 
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	if is_jar:
+		if (_full and _elapsed > 0.0) or (not _full and _lid.visible):
+			_animate_lid(delta)
+		if not _full and _elapsed < 0.36:
+			return
+	else:
+		var target := 0.0 if _full else 1.0
+		if opening != target:
+			opening = move_toward(opening, target, delta * 1.8)
+			_film.set_shader_parameter("opening", opening)
 	if not drawing_air and flow == 0.0:
 		return
 	_clock += delta
-	flow = move_toward(flow, 1.0 if drawing_air else 0.0, delta * 6.0)
+	flow = move_toward(flow, 1.0 if drawing_air and not _full else 0.0, delta * 6.0)
+	_film.set_shader_parameter("intake", flow)
 	queue_redraw()
 
 
 func _draw() -> void:
 	if flow <= 0.0:
 		return
-	for i in 12:
+	for i in 6:
 		var side := -1.0 if i % 2 == 0 else 1.0
-		var t := fposmod(_clock * (1.08 + 0.08*(i%4)) + i*0.38197, 1.0)
-		var start := Vector2(side*(105 + 27*(i%5)), -85 - (i%3)*36)
-		var bend := Vector2(side*91, -137 + 30*(i%4))
-		var end := Vector2(side*(12 + i%4*10), 8)
-		var opacity := flow * sin(PI*t)
-		var tip := start.bezier_interpolate(bend, Vector2(side*23,-76), end, t)
-		draw_circle(tip, 5.0, Color(0.03,0.42,0.57,opacity*0.49),true,-1.0,true)
-		draw_circle(tip, 3.2, Color(0.86,1.0,1.0,opacity*0.85), true, -1.0, true)
-		for j in 7:
-			var u := maxf(0.0, t - (j+1)*0.024)
-			var tail := start.bezier_interpolate(bend,Vector2(side*23,-76),end,u)
-			var fade := opacity * (7-j) / 7.0
-			draw_line(tip,tail,Color(0.03,0.36,0.48,fade*0.62),5.2,true)
-			draw_line(tip,tail,Color(0.71,1.0,1.0,fade),2.8,true)
-			tip = tail
-
-
-func _ready() -> void:
-	_piece(Color(0.06, 0.22, 0.31, 0.20), [-1, 0, -0.83, -0.20, -0.46, -0.40,
-		-0.08, -0.45, 0.32, -0.43, 0.72, -0.29, 1, 0, 1.07, 0.24, 1.10, 0.49,
-		1.03, 0.78, 0.81, 0.95, 0.46, 1.03, -0.28, 1.06, -0.72, 0.98,
-		-0.97, 0.81, -1.10, 0.52, -1.10, 0.26])
-	_piece(Color(0.71, 0.94, 0.98, 0.18), [-1, 0, -0.82, -0.17, -0.46, -0.36,
-		-0.08, -0.41, 0.32, -0.39, 0.72, -0.25, 1, 0, 1.045, 0.25, 1.07, 0.49,
-		1.00, 0.76, 0.79, 0.92, 0.45, 1.00, -0.28, 1.025, -0.70, 0.95,
-		-0.94, 0.79, -1.07, 0.51, -1.07, 0.26])
-	# Side gussets and heat-sealed hem leave the middle nearly clear.
-	_piece(Color(0.58, 0.89, 0.94, 0.35), [-1, 0, -0.87, 0.15, -0.91, 0.39,
-		-0.83, 0.70, -0.69, 0.90, -0.91, 0.79, -1.04, 0.55, -1.07, 0.25])
-	_piece(Color(0.31, 0.69, 0.78, 0.36), [1, 0, 1.05, 0.27, 1.06, 0.50,
-		0.98, 0.75, 0.79, 0.92, 0.58, 0.97, 0.78, 0.77, 0.91, 0.55,
-		0.92, 0.32, 0.88, 0.19])
-	_piece(Color(0.68, 0.95, 0.97, 0.65), [-0.92, 0.77, -0.70, 0.91, -0.26, 0.98,
-		0.45, 0.95, 0.79, 0.88, 0.98, 0.75, 0.81, 0.94, 0.45, 1.015,
-		-0.26, 1.045, -0.71, 0.97])
-	_piece(Color(0.91, 0.98, 1.0, 0.93), [-1, 0, -0.82, -0.18, -0.46, -0.37,
-		-0.08, -0.425, 0.32, -0.40, 0.72, -0.26, 1, 0, 0.72, -0.19,
-		0.32, -0.33, -0.08, -0.35, -0.46, -0.30, -0.82, -0.11])
-	_piece(Color(0.97, 1.0, 1.0, 0.84), [-0.76, 0.29, -0.62, 0.16, -0.41, 0.09,
-		-0.20, 0.08, -0.39, 0.15, -0.58, 0.26, -0.69, 0.31])
-	_piece(Color(0.94, 1.0, 1.0, 0.68), [-0.81, 0.42, -0.75, 0.34, -0.68, 0.32,
-		-0.73, 0.40, -0.78, 0.46])
-	_piece(Color(0.83, 0.98, 1.0, 0.58), [0.89, 0.16, 0.70, 0.28, 0.52, 0.29,
-		0.33, 0.24, 0.52, 0.32, 0.71, 0.32])
-	_piece(Color(0.19, 0.47, 0.57, 0.39), [-0.83, 0.70, -0.55, 0.54, -0.15, 0.60,
-		0.09, 0.70, -0.16, 0.64, -0.55, 0.59])
-	_piece(Color(0.87, 0.98, 1.0, 0.64), [0.25, 0.85, 0.70, 0.66, 0.56, 0.82])
-	_piece(Color(0.27, 0.54, 0.63, 0.37), [-0.92, 0.27, -0.88, 0.36, -0.90, 0.52,
-		-0.81, 0.69, -0.87, 0.61, -0.94, 0.49, -0.94, 0.34])
-	_piece(Color(0.95, 1.0, 1.0, 0.52), [0.50, 0.95, 0.70, 0.87, 0.81, 0.78,
-		0.73, 0.88, 0.60, 0.94])
-
-	# Folded rim, seams and reflections on the two layers of clear film.
-	_piece(Color("4568779e"), [-1,0,-0.65,0.12,-0.14,0.17,0.42,0.14,1,0,
-		0.44,0.19,-0.14,0.22,-0.66,0.16])
-	_piece(Color("faffffd9"), [-1,0,-0.65,0.08,-0.14,0.13,0.42,0.10,1,0,
-		0.42,0.15,-0.14,0.18,-0.65,0.12])
-	_piece(Color("f2ffffaa"), [-0.84,-0.09,-0.5,-0.29,-0.13,-0.32,-0.46,-0.20])
-	_piece(Color("c8faff72"), [0.26,-0.27,0.65,-0.18,0.81,-0.08,0.54,-0.14])
-	for side: float in [-1, 1]:
-		_piece(Color("f3ffffba"), [side,0,side*0.99,0.34,side*0.92,0.61,
-			side*0.78,0.79,side*0.91,0.52])
-		_piece(Color("36749178"), [side,0,side*0.78,0.21,side*0.55,0.48,side*0.83,0.25])
-		_piece(Color("efffff91"), [side*0.85,0.75,side*0.46,0.91,side*0.16,0.93,side*0.61,0.91])
-	_pleats_start = _pieces.size()
-	for side: float in [-1, 1]:
-		for i in 3:
-			var u := side * (0.76 - i * 0.21 + 0.052 * sin(i*4.1 + side))
-			_piece(Color("42738659"), [u,0.96,u+side*0.043,0.69,u-side*0.16,0.34+0.12*sin(i*1.7+side),u,0.68])
-			_piece(Color("faffff74"), [u,0.96,u-side*0.033,0.71,u-side*0.16,0.34+0.12*sin(i*1.7+side),u,0.68])
-
-
-func _deform(fill: float, width: float, flutter: float) -> void:
-	var tautness := 1.0 - fill
-	var rise := lerpf(19.0, 121.0, fill)
-	var drop := lerpf(50.0, 112.0, fill)
-	for i in _pieces.size():
-		if i >= _pleats_start:
-			_pieces[i].modulate.a = tautness * tautness
-		var shape := _silhouettes[i]
+		var t := fposmod(_clock * (1.35 + i * .06) + i * .382, 1.0)
+		var end := Vector2(side * (10 + i * 5), _mouth_y)
+		var start := end + Vector2(side * (48 + i * 8), -48 - i * 5)
+		var bend := start + Vector2(-side * 26, -8 + 9 * sin(_clock * 3.0 + i))
+		var turn := end + Vector2(side * 8, -38)
 		var points := PackedVector2Array()
-		points.resize(shape.size())
-		for j in shape.size():
-			var uv := shape[j]
-			var freedom := clampf(1.0 - absf(uv.x), 0.0, 1.0)
-			# The fold phase is shared across each vertical section so the narrow
-			# lip and seam strips cannot cross when the bag is small.
-			var fold := sin(uv.x * 7.0) * 4.0 * tautness
-			var y := uv.y * (rise if uv.y < 0.0 else drop)
-			y += freedom * (fold + flutter * (1.0 - 0.5 * absf(uv.y)))
-			var x := uv.x * width + freedom * flutter * 0.5
-			points[j] = Vector2(x, y)
-		_pieces[i].polygon = points
+		var colors := PackedColorArray()
+		for j in 13:
+			var u := j / 12.0
+			points.append(start.bezier_interpolate(bend, turn, end, t * (.52 + .48 * u)))
+			colors.append(Color(.85, .96, 1.0, .48 * flow * sin(PI * t) * sin(PI * u)))
+		draw_polyline_colors(points, colors, 1.6, true)
 
 
-func _piece(color: Color, coordinates: Array) -> void:
-	var polygon := Polygon2D.new()
-	polygon.color = color
-	polygon.antialiased = true
-	add_child(polygon)
-	_pieces.append(polygon)
-	var points := PackedVector2Array()
-	for i in range(0, coordinates.size(), 2):
-		points.append(Vector2(coordinates[i], coordinates[i + 1]))
-	_silhouettes.append(points)
+func set_volume(fill: float) -> void:
+	_full = fill >= 1.0
+	_film.set_shader_parameter("pressure", fill)
+
+
+func mount(stage: SubViewport) -> void:
+	if is_jar:
+		model = preload("res://game/models/starter_jar/starter_jar.fbx").instantiate()
+		model.position = Vector3(0, 0.513, 0.304)
+		model.scale = Vector3.ONE * 0.325
+	else:
+		model = preload("res://game/models/starter_bag.glb").instantiate()
+		model.position = Vector3(0, 0.617, 0.311)
+		model.scale = Vector3.ONE * 0.36
+	stage.add_child(model)
+	model.visible = visible
+	visibility_changed.connect(_sync_visibility)
+	var mesh := model.get_child(0) as MeshInstance3D
+	var texture: Texture2D = mesh.get_active_material(0).albedo_texture
+	if is_jar:
+		_film.shader = preload("res://game/hands/jar_glass.gdshader")
+		_film.set_shader_parameter("finish", texture)
+		_lid = Node3D.new()
+		_lid.name = "Lid"
+		model.add_child(_lid)
+		var cap := mesh.duplicate() as MeshInstance3D
+		cap.position.y = -CAP_HEIGHT
+		var metal := _film.duplicate() as ShaderMaterial
+		metal.set_shader_parameter("lid", true)
+		metal.render_priority = 1
+		cap.material_override = metal
+		_lid.add_child(cap)
+	else:
+		_film.shader = preload("res://game/hands/bag_film.gdshader")
+		_film.set_shader_parameter("film", texture)
+	mesh.material_override = _film
+
+
+func _sync_visibility() -> void:
+	model.visible = visible
