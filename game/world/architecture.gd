@@ -4,6 +4,7 @@ const IRON := Color("394657")
 const COPPER := Color("578881")
 const CLAY := Color("9b5846")
 
+var _flowers := preload("res://game/world/flower_boxes.gd").new()
 var _boxes: Array[Transform3D] = []
 var _colors: Array[Color] = []
 var _round: Array[Transform3D] = []
@@ -65,6 +66,7 @@ func dress(at: Vector3, width: float, stone: Color, style: int, index: int, dist
 			var front := -1.0 if at.z >= 0 else 1.0
 			for j in (2 if distant else 5):
 				var balcony := at + Vector3(0,-2.6*(j+1),front*(depth*0.5+0.35))
+				_flowers.row(Transform3D.IDENTITY, balcony + Vector3(0,0.788,front*0.43), 1.65)
 				_block(balcony,Vector3(width*0.71,0.18,1.0),trim)
 				_block(balcony + Vector3(0,0.39,front*0.43),Vector3(width*0.71,0.69,0.12),COPPER)
 				_block(balcony + Vector3(0,0.75,front*0.43),Vector3(width*0.72,0.076,0.145),IRON)
@@ -113,6 +115,7 @@ func _batch(title: String, mesh: Mesh, poses: Array[Transform3D], colors: Array[
 
 
 func finish() -> void:
+	_flowers.assemble(self)
 	var drum := CylinderMesh.new()
 	drum.height = 1.0
 	drum.top_radius = 0.5

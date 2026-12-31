@@ -22,6 +22,7 @@ var snow_caps: Array[MultiMeshInstance3D] = []
 var paint = {}
 var shapes = {}
 var batches = {}
+var flowers := preload("res://game/world/flower_boxes.gd").new()
 var frame = Transform3D.IDENTITY
 
 func populate(street_y: float, bricks, colors: Dictionary) -> void:
@@ -138,6 +139,7 @@ func assemble(parent):
 			snow_caps.append(display)
 		parent.add_child(display)
 	batches.clear()
+	flowers.assemble(parent)
 
 
 func set_snow(cover: float) -> void:
@@ -156,11 +158,7 @@ func beam(a, b, width, color):
 
 
 func planter(x, y, z, w):
-	box(x, y+0.12, z, w, 0.24, 0.36, CLAY)
-	box(x, y+0.24, z, w+0.06, 0.055, 0.41, "ec9c69")
-	for i in ceili(w*2.7):
-		var px = x-w*0.5+0.18+i*0.37
-		part("ball", Vector3(px, y+0.37, z), Vector3(0.56, 0.35+0.14*sin(i*7.0), 0.5), LEAF if i%2 else "809753")
+	flowers.row(frame, Vector3(x, y, z), w)
 
 
 func railing(x, y, z, w, hue):
@@ -171,7 +169,7 @@ func railing(x, y, z, w, hue):
 		box(x-w*0.5+w*i/bars, y+0.31, z, 0.038, 0.62, 0.04, hue)
 
 
-func balcony(x, y, w, garden):
+func balcony(x, y, w):
 	box(x, y, 0.51, w+0.15, 0.13, 1.04, TRIM)
 	part("cap", Vector3(x, y+0.06, 0.54), Vector3(w+0.18, 0.13, 1.06), "snow")
 	box(x, y-0.09, 0.51, w+0.06, 0.08, 0.96, INK)
@@ -180,8 +178,7 @@ func balcony(x, y, w, garden):
 		var px = x+side*(w*0.5-0.13)
 		box(x+side*w*0.5, y+0.68, 0.52, 0.055, 0.055, 0.9, INK)
 		beam(Vector3(px, y-0.1, 0.86), Vector3(px, y-0.55, 0.04), 0.08, INK)
-	if garden:
-		planter(x, y+0.065, 0.82, w*0.78)
+	planter(x, y+0.065, 0.65, w*0.90)
 
 
 func window(x, y, style, top):
@@ -352,11 +349,11 @@ func tier(style, cols, rows, base, count, ground):
 					box(x-PITCH*0.5, y-0.08, 0.085, 0.19, HEIGHT+0.01, 0.22, TRIM)
 					box(x-PITCH*0.5, y-0.08, 0.208, 0.059, HEIGHT+0.01, 0.03, metal)
 				if style==3 and k%2==1 and j in [0, bays-1]:
-					balcony(x, y-0.86, 1.41, k%4==1)
+					balcony(x, y-0.86, 1.41)
 				if style==4 and j>=bays-2 and (k+j)%4==0:
 					canopy(x, y+0.61, 1.34, metal)
 			if style==1 and k%2==0:
-				balcony(0, y-0.86, span-0.83, true)
+				balcony(0, y-0.86, span-0.83)
 		if side==0 and style in [0, 4]:
 			escape((1.0 if style==0 else -1.0)*(bays/2.0-1)*PITCH, count)
 		if style == IVY:

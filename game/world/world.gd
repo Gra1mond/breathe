@@ -1158,13 +1158,9 @@ func _backdrop_house(parent: Node3D, title: String, at: Vector3, footprint: Vect
 			for j in 9:
 				_backdrop_box(deck,Vector3(-1.32+j*0.33,1.65,0),Vector3(0.33,0.13,1.92),
 					Color("d46f55") if j % 2 == 0 else CREAM)
-			_backdrop_box(deck,Vector3(0,0.18,0.8),Vector3(2.46,0.36,0.44),Color("ae6346"))
-			var leaves := SphereMesh.new()
-			leaves.radial_segments = 10
-			leaves.rings = 5
-			for j in 6:
-				_mesh(deck,leaves,Vector3(-1.0+j*0.4,0.46,0.8),Vector3(0.55,0.28+0.096*(j%3),0.50),
-					Color("658954") if j % 2 == 0 else Color("447260"))
+			var flowers := preload("res://game/world/flower_boxes.gd").new()
+			flowers.row(Transform3D.IDENTITY, Vector3(0,0,0.8), 2.18)
+			flowers.assemble(deck)
 	for model: MeshInstance3D in house.find_children("*", "MeshInstance3D", true, false):
 		model.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

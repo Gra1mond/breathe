@@ -23,6 +23,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	_space = _world.get_world_3d().direct_space_state
+	await _case("Ящики с растениями на всех балконах и террасе", _flowers)
 	await _case("Сумерки, ночь и возврат дня", _day_cycle)
 	await _case("F включает снег, повторное нажатие возвращает ясное небо", _snowfall)
 	await _case("Покров растёт, сохраняется ночью и тает после выключения", _snow_cover)
@@ -676,3 +677,20 @@ func _shadows() -> bool:
 		if end[offset + 7] <= 0.145 or absf(start[offset + 3] - end[offset + 3]) > 0.54:
 			return false
 	return start != end
+
+
+func _flowers() -> bool:
+	var city := _world.get_node("CityBackdrop")
+	for path in ["SageHouse/Terrace", "Architecture", "NearbyHouses/Gardens", "NearbyHouses/Mansard"]:
+		var flowers := city.get_node_or_null(path + "/FlowerBoxes") as MultiMeshInstance3D
+		if flowers == null or flowers.multimesh.instance_count == 0:
+			return false
+		if flowers.multimesh.mesh.get_surface_count() < 2:
+			return false
+		var material := flowers.multimesh.mesh.surface_get_material(0) as StandardMaterial3D
+		if material == null or material.albedo_texture == null:
+			return false
+		# Two balconies on each of four walls, every other floor.
+		if path.ends_with("Mansard") and flowers.multimesh.instance_count != 40:
+			return false
+	return true
